@@ -1,105 +1,19 @@
-[package]
-name = "pipe_audit_core"
-version = "0.1.1"
-authors = ["Daniel Wallace"]
-edition = "2021"
-description = "Universal data validation framework"
-repository = "https://github.com/developers/lokryn-pipeaudit-core"
+[workspace]
+members = [
+    "pipa",
+    "pipa-cli"
+]
+
+resolver ="3"
+
+# Optional: if you want to share settings across crates
+[workspace.package]
+edition = "2024"
 license = "MIT"
-keywords = ["data", "validation", "quality", "testing", "compliance"]
-categories = ["development-tools::testing", "database"]
+authors = ["Daniel Wallace"]
 
-[features]
-default = ["cli"]
-cli = ["dep:clap", "dep:tokio"]
-api-server = ["dep:axum", "dep:tokio", "dep:tower", "dep:tower-http"]
-file-management = []
-cloud-platform = ["file-management", "api-server"]
-dev-all = ["cli", "cloud-platform"]
-
-
-[dependencies]
-# Core Dependencies
-chrono = "0.4.42"
-dotenv = "0.15"
-glob = "0.3.3"
-hostname = "0.4.1"
-polars = { version = "0.51.0", features = [
-    "csv", 
-    "parquet", 
-    "is_in", 
-    "strings", 
-    "abs", 
-    "lazy"
-]}
-polars-ops = "0.51.0"
-polars-io = "0.51.0"
-toml = "0.9.7"
-regex = "1.11.2"
-serde = { version = "1.0.226", features = ["derive"] }
-serde_json = "1.0.145"
-url = "2.4.0"
-tracing = "0.1.41"
-tracing-subscriber = { version = "0.3.20", features = ["env-filter", "fmt", "json", "time"] }
-whoami = "1.6.1"
-anyhow = "1.0.100"
+[workspace.dependencies]
+# You can centralize common deps here if you want
+serde = { version = "1.0", features = ["derive"] }
+anyhow = "1.0"
 thiserror = "1.0"
-once_cell = "1.19"
-
-#encryption
-sha2 = "0.10.9"
-aes-gcm = "0.10"
-rand = "0.8"
-
-# Storage Connectors
-aws-config = "1.1.7"
-aws-sdk-s3 = "1.17.0"
-hmac = "0.12"
-base64 = "0.22"
-futures = "0.3"
-reqwest = { version = "0.12", features = ["json"] }
-jsonwebtoken = "9.3.1"
-
-async-trait = "0.1.74"
-
-# Cli Dependencies
-clap = { version = "4.5.48", features = ["derive"], optional= true }
-tokio = { version = "1.47.1", features = ["full"], optional = true }
-urlencoding = "2.1.3"
-
-# Add these dependencies under [dependencies]
-# (only when api-server feature is enabled)
-[dependencies.axum]
-version = "0.7"
-optional = true
-
-[dependencies.tower]
-version = "0.4"
-optional = true
-
-[dependencies.tower-http]
-version = "0.5"
-features = ["cors", "trace"]
-optional = true
-
-[dev-dependencies]
-tempfile = "3.8"
-pretty_assertions = "1.4"
-
-[[bin]]
-name = "pipa"
-path = "src/main.rs"
-required-features = ["cli"]
-
-[[bin]]
-name = "pipa-server"
-path = "src/api_main.rs"
-required-features = ["api-server"]
-
-[lib]
-name = "pipa"
-path = "src/lib.rs"
-
-[package.metadata.docs.rs]
-all-features = true
-rustdoc-args = ["--cfg", "docsrs"]
