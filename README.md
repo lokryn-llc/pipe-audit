@@ -1,47 +1,73 @@
 
-
-# pipa
+# Pipe Audit (pipa)
 
 **Universal data validation and compliance audit engine for structured data pipelines.**
 
-Designed for **data engineers, software developers, and technical managers** who need reproducible, compliance‑grade validation without heavy setup. Use it as a Rust library, a standalone CLI, or both.
+`pipa` helps **data engineers, developers, and technical managers** enforce reproducible, compliance‑grade validation without heavy setup.  
+Use it as a **Rust library** (`pipa-core`), a **standalone CLI** (`pipa`), or both.
 
 ---
 
 ## ✨ Features
-- Cloud storage integration: Azure Blob, Google Cloud Storage, Amazon S3  
-- Compliance‑grade audit logging: tamper‑resistant, JSON‑structured logs for every action  
-- Simple TOML configuration: define contracts, profiles, and validation rules in plain TOML  
-- Flexible usage: embed as a Rust library or run as a CLI tool  
+- **Cloud storage integration**: Azure Blob, Google Cloud Storage, Amazon S3  
+- **Compliance‑grade audit logging**: tamper‑resistant, JSON‑structured logs for every action  
+- **Simple TOML configuration**: define contracts, profiles, and validation rules in plain TOML  
+- **Flexible usage**: embed as a Rust library or run as a CLI tool  
 
 ---
 
 ## 🚀 Installation
-You’ll need a recent Rust toolchain (edition 2024). Then run:
 
-    cargo install pipa
+### CLI
+Install the CLI globally (requires a recent Rust toolchain, edition 2024):
 
-This installs the `pipa` CLI globally.
+```bash
+cargo install pipa
+```
+
+This provides the `pipa` binary.
+
+### Library
+If you want to embed the engine in your own Rust project, add the core library:
+
+```toml
+[dependencies]
+pipa-core = "0.1"
+```
 
 ---
 
-## 🛠️ Quick Start
+## 🛠️ Quick Start (CLI)
+
+Initiate a project:
+
+```bash
+pipa init
+```
 
 Validate a contract:
 
-    pipa contract validate contracts/people.toml
+```bash
+pipa contract validate contracts/people.toml
+```
 
 Check system health:
 
-    pipa health
+```bash
+pipa health
+```
 
 List available profiles:
 
-    pipa profile list
+```bash
+pipa profile list
+```
 
 Verify logs:
 
-    pipa logs verify ./examples/logs/test.log
+```bash
+pipa logs verify ./examples/logs/test.log
+```
 
 👉 More commands and advanced usage will be documented in the upcoming docs.
 
@@ -49,29 +75,31 @@ Verify logs:
 
 ## 📦 Library Usage
 
-Add to your Cargo.toml:
+```rust
+use pipa_core::engine::run_contract_validation;
 
-    [dependencies]
-    pipa = "0.1"
-
-Then in Rust:
-
-    use pipa::engine::run_contract_validation;
-
-    fn main() {
-        run_contract_validation("contracts/people.toml").unwrap();
-    }
+fn main() {
+    run_contract_validation("contracts/people.toml").unwrap();
+}
+```
 
 ---
 
 ## 📄 License
-This project is licensed under the **Lean Left License (attribution required)**.  
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+
+- **`pipa-core`** (the library) is licensed under the **MIT License**.
+
+- **`pipa`** (the CLI) is licensed under the **MIT License**.
+
+
+See [LICENSE](LICENSE) for the full text. The Windows installer template retains its Apache-2.0 notice.
 
 ---
 
 ## 🔮 Roadmap
 - Richer docs with end‑to‑end examples  
 - Expanded connectors (databases, streaming sources)  
+- Containerized API service built on `pipa-core`  
 
 ---
+

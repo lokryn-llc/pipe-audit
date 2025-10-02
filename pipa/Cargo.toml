@@ -1,16 +1,17 @@
 [package]
-name = "pipa-cli"
-version = "0.1.0"
+name = "pipa"
+version = "0.1.2"
 edition = "2021"
 authors = ["Daniel Wallace"]
 description = "Command-line interface for the pipa audit engine"
-repository = "https://github.com/developers/lokryn-pipeaudit-core"
+repository = "https://github.com/lokryn-suite/pipe-audit-core-cli"
 license = "MIT"
+license-file = "LICENSE"
 keywords = ["cli", "audit", "compliance", "data-quality"]
 
 [dependencies]
 # Pull in the core engine from the sibling crate
-pipa = { path = "../pipa" }
+pipa-core = "0.1.2"
 
 # CLI-specific dependencies
 clap = { version = "4.5.48", features = ["derive"] }

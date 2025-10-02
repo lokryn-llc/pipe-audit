@@ -4,8 +4,9 @@ version = "0.1.2"
 authors = ["Daniel Wallace"]
 edition = "2024"
 description = "Universal data validation and compliance audit engine"
-repository = "https://github.com/developers/lokryn-pipeaudit-core"
+repository = "https://github.com/lokryn-suite/pipe-audit-core-cli"
 license = "MIT"
+license-file = "LICENSE"
 keywords = ["data", "validation", "quality", "testing", "compliance"]
 categories = ["development-tools::testing", "database"]
 
@@ -68,7 +69,7 @@ tempfile = "3.8"
 pretty_assertions = "1.4"
 
 [lib]
-name = "pipa"
+name = "pipa_core"
 path = "src/lib.rs"
 
 [package.metadata.docs.rs]
