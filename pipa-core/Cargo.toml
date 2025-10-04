@@ -6,7 +6,7 @@ edition = "2024"
 description = "Universal data validation and compliance audit engine"
 repository = "https://github.com/lokryn-suite/pipe-audit-core-cli"
 license = "MIT"
-readme = "../README.md"
+readme = "README.md"
 keywords = ["data", "validation", "quality", "testing", "compliance"]
 categories = ["development-tools::testing", "database"]
 
