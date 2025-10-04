@@ -5,6 +5,7 @@ edition = "2021"
 authors = ["Daniel Wallace"]
 description = "Command-line interface for the pipa audit engine"
 repository = "https://github.com/lokryn-suite/pipe-audit-core-cli"
+readme = "../README.md"
 license = "MIT"
 keywords = ["cli", "audit", "compliance", "data-quality"]
 
