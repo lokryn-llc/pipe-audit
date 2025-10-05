@@ -13,15 +13,15 @@ license = "MIT"
 authors = ["Daniel Wallace"]
 
 [workspace.dependencies]
-# You can centralize common deps here if you want
 serde = { version = "1.0", features = ["derive"] }
 anyhow = "1.0"
 thiserror = "1.0"
 
-[workspace.metadata.release]
+[workspace.metadata.dist]
+publish-jobs = ["cargo-publish"]
+# These settings are also useful for cargo-dist
 shared-version = true
 tag-name = "v{{version}}"
-publish = false
 
 # The profile that 'dist' will build with
 [profile.dist]
