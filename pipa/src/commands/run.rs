@@ -1,7 +1,7 @@
 use glob::glob;
 use hostname;
-use pipa::contract::Executor;
 use pipa::audit_logging::JsonlLogger;
+use pipa::contract::Executor;
 use pipa::run::run_contract_validation;
 use std::path::Path;
 use whoami;
@@ -14,11 +14,13 @@ use whoami;
 /// 3. For each contract, calls `run_contract_validation` from the engine.
 /// 4. Prints the validation message and warns if failures occurred.
 ///
+/// Returns false if any contract fails, cannot run, or no contracts are found.
+///
 /// Called from `main.rs` when the user runs:
 /// ```bash
 /// pipa run --all
 /// ```
-pub async fn run_all() {
+pub async fn run_all() -> bool {
     // Create logger
     let logger = JsonlLogger::default();
 
@@ -33,10 +35,14 @@ pub async fn run_all() {
         host: hostname,
     };
 
+    let mut succeeded = true;
+    let mut contracts_run = 0;
+
     // Iterate over all contract TOML files
     for entry in glob("contracts/*.toml").expect("Failed to read glob pattern") {
         match entry {
             Ok(path) => {
+                contracts_run += 1;
                 // Extract contract name from filename (strip extension)
                 let contract_name = path
                     .file_stem()
@@ -48,6 +54,7 @@ pub async fn run_all() {
                     Ok((outcome, message)) => {
                         println!("{}", message);
                         if !outcome.passed {
+                            succeeded = false;
                             eprintln!(
                                 "⚠️  Validation completed with failures for {}",
                                 contract_name
@@ -55,6 +62,7 @@ pub async fn run_all() {
                         }
                     }
                     Err(_) => {
+                        succeeded = false;
                         eprintln!(
                             "❌ Validation failed for {}. Check logs for details.",
                             contract_name
@@ -62,9 +70,19 @@ pub async fn run_all() {
                     }
                 }
             }
-            Err(_) => eprintln!("❌ Error reading contract files. Check logs for details."),
+            Err(_) => {
+                succeeded = false;
+                eprintln!("❌ Error reading contract files. Check logs for details.");
+            }
         }
     }
+
+    if contracts_run == 0 {
+        eprintln!("❌ No contracts found in contracts/.");
+        return false;
+    }
+
+    succeeded
 }
 
 /// Run validation for a *single* contract by name.
@@ -75,11 +93,13 @@ pub async fn run_all() {
 /// 3. Calls `run_contract_validation` from the engine.
 /// 4. Prints the validation message and warns if failures occurred.
 ///
+/// Returns true only when the contract runs and its validation passes.
+///
 /// Called from `main.rs` when the user runs:
 /// ```bash
 /// pipa run <contract_name>
 /// ```
-pub async fn run_single(contract_name: &str) {
+pub async fn run_single(contract_name: &str) -> bool {
     // Create logger
     let logger = JsonlLogger::default();
 
@@ -100,7 +120,7 @@ pub async fn run_single(contract_name: &str) {
             "❌ Contract '{}' not found. Use 'pipa contract list' to see available contracts.",
             contract_name
         );
-        return;
+        return false;
     }
 
     // Run validation via engine API
@@ -114,12 +134,14 @@ pub async fn run_single(contract_name: &str) {
                     outcome.pass_count + outcome.fail_count
                 );
             }
+            outcome.passed
         }
         Err(_) => {
             eprintln!(
                 "❌ Validation failed for {}. Check logs for details.",
                 contract_name
             );
+            false
         }
     }
 }
@@ -166,10 +188,9 @@ mod tests {
         fs::write(contracts_dir.join("contract2.toml"), "test content").unwrap();
         fs::write(contracts_dir.join("readme.md"), "not a contract").unwrap();
 
-        // Change to temp directory and test glob pattern
-        std::env::set_current_dir(&temp_dir).unwrap();
-
-        let matches: Vec<_> = glob("contracts/*.toml")
+        // Use an absolute pattern so other tests keep their working directory.
+        let pattern = contracts_dir.join("*.toml");
+        let matches: Vec<_> = glob(pattern.to_str().unwrap())
             .expect("Failed to read glob pattern")
             .filter_map(Result::ok)
             .collect();
@@ -272,9 +293,8 @@ mod tests {
         let contracts_dir = temp_dir.path().join("contracts");
         fs::create_dir_all(&contracts_dir).unwrap();
 
-        std::env::set_current_dir(&temp_dir).unwrap();
-
-        let matches: Vec<_> = glob("contracts/*.toml")
+        let pattern = contracts_dir.join("*.toml");
+        let matches: Vec<_> = glob(pattern.to_str().unwrap())
             .expect("Failed to read glob pattern")
             .filter_map(Result::ok)
             .collect();

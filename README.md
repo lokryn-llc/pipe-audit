@@ -65,10 +65,15 @@ pipa profile list
 Verify logs:
 
 ```bash
-pipa logs verify ./examples/logs/test.log
+pipa logs verify --all
 ```
 
 👉 For full guides, examples, and contributor onboarding, see the [📚 Documentation](https://docs.lokryn.com).
+
+`pipa run <contract>` and `pipa run --all` exit with code `0` when validation
+succeeds and `1` when validation fails or cannot run. Running `--all` without
+any contracts also exits with code `1`. Batch runs continue through the remaining
+contracts after a failure and return a nonzero exit code if any contract failed.
 
 ---
 
@@ -106,5 +111,4 @@ See [LICENSE](LICENSE) for the full text. The Windows installer template retains
 - Richer docs with end‑to‑end examples  
 - Expanded connectors (databases, streaming sources)  
 - Containerized API service built on `pipe-audit-core`  
-```
 

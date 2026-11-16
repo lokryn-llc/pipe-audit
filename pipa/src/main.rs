@@ -1,4 +1,5 @@
 use clap::Parser; // CLI argument parsing
+use std::process::ExitCode;
 
 mod cli; // Local CLI definitions (structs/enums)
 mod commands; // Local command implementations
@@ -6,7 +7,7 @@ mod commands; // Local command implementations
 use cli::{Cli, Commands, ContractCommands, LogsCommands, ProfileCommands};
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     dotenv::dotenv().ok(); // Load environment variables from .env
     let cli = Cli::parse(); // Parse CLI args into `Cli` struct
 
@@ -21,11 +22,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 std::process::exit(1);
             }
 
-            if all {
-                commands::run::run_all().await;
+            let succeeded = if all {
+                commands::run::run_all().await
             } else if let Some(name) = contract {
-                commands::run::run_single(&name).await;
-            }
+                commands::run::run_single(&name).await
+            } else {
+                unreachable!("run arguments were validated above")
+            };
+            return Ok(if succeeded {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
         }
         Some(Commands::Contract { contract_command }) => match contract_command {
             ContractCommands::List => commands::contract::list().await,
@@ -49,5 +57,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }

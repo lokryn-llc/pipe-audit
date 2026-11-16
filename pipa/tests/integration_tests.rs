@@ -143,8 +143,85 @@ fn test_run_single_contract_not_found() {
         .arg("run")
         .arg("nonexistent")
         .assert()
-        .success()
+        .code(1)
         .stderr(predicate::str::contains("not found"));
+}
+
+#[test]
+fn test_run_all_without_contracts_fails() {
+    let temp_dir = TempDir::new().unwrap();
+    Command::cargo_bin("pipa")
+        .unwrap()
+        .current_dir(&temp_dir)
+        .args(["run", "--all"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("No contracts found"));
+}
+
+#[test]
+fn test_run_reports_validation_exit_status() {
+    for (command, values, expected_code) in [
+        ("test", "1\n2\n", 0),
+        ("test", "1\n1\n", 1),
+        ("--all", "1\n2\n", 0),
+        ("--all", "1\n1\n", 1),
+    ] {
+        let temp_dir = TempDir::new().unwrap();
+        fs::create_dir(temp_dir.path().join("contracts")).unwrap();
+        fs::write(temp_dir.path().join("profiles.toml"), "").unwrap();
+        fs::write(temp_dir.path().join("input.csv"), format!("id\n{}", values)).unwrap();
+        fs::write(
+            temp_dir.path().join("contracts/test.toml"),
+            r#"[contract]
+name = "test"
+version = "1.0"
+tags = []
+
+[source]
+type = "local"
+location = "input.csv"
+
+[[columns]]
+name = "id"
+validation = [{ rule = "unique" }]
+"#,
+        )
+        .unwrap();
+
+        if command == "--all" {
+            fs::write(temp_dir.path().join("valid.csv"), "id\n1\n2\n").unwrap();
+            let contract = fs::read_to_string(temp_dir.path().join("contracts/test.toml"))
+                .unwrap()
+                .replace("name = \"test\"", "name = \"zzz_valid\"")
+                .replace("input.csv", "valid.csv");
+            fs::write(temp_dir.path().join("contracts/zzz_valid.toml"), contract).unwrap();
+        }
+
+        Command::cargo_bin("pipa")
+            .unwrap()
+            .current_dir(&temp_dir)
+            .args(["run", command])
+            .assert()
+            .code(expected_code)
+            .stdout(predicate::str::contains("Validation completed"))
+            .stdout(predicate::str::contains(if command == "--all" {
+                "zzz_valid"
+            } else {
+                "test"
+            }));
+
+        if expected_code == 0 {
+            fs::remove_file(temp_dir.path().join("profiles.toml")).unwrap();
+            Command::cargo_bin("pipa")
+                .unwrap()
+                .current_dir(&temp_dir)
+                .args(["run", command])
+                .assert()
+                .code(1)
+                .stderr(predicate::str::contains("Validation failed for"));
+        }
+    }
 }
 
 #[test]

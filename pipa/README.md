@@ -15,13 +15,6 @@ The `pipe-audit` crate provides the `pipa` binary, a command-line tool that help
 
 ---
 
-You should add this information directly to the "Installation" section of your `pipe-audit` CLI's `README.md` file.
-
-It's best to present the installers as the primary, recommended method, and then add a subsection for advanced users who want to build from source with `cargo install`, clearly listing the necessary requirements.
-
------
-
-
 ## 🚀 Installation
 
 ### Recommended: Installers for Windows, macOS, and Linux
@@ -43,12 +36,12 @@ This method is for advanced users who have a Rust development environment set up
 **1. Install the CLI:**
 ```bash
 cargo install pipe-audit
-````
+```
 
 **2. Windows Requirements:**
 If you are on Windows, `cargo install` needs to compile the code from source, which requires the **Visual Studio C++ Build Tools**. You can download them directly from Microsoft.
 
-  * **[Download Microsoft C++ Build Tools](https://www.google.com/search?q=https://visualstudio.microsoft.com/visual-tools/build-tools/)**
+  * **[Download Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)**
 
 During the installation, make sure you select the "C++ build tools" workload.
 
@@ -90,10 +83,14 @@ pipa profile list
 Verify the integrity of an audit log:
 
 ```bash
-pipa logs verify ./examples/logs/test.log
+pipa logs verify --all
 ```
 
 👉 For full guides and examples, see the [📚 Documentation](https://docs.lokryn.com).
+
+`pipa run` returns exit code `0` on successful validation and `1` for validation
+failures, execution errors, missing contracts, or an empty `--all` run. Batch runs
+continue through remaining contracts and fail if any contract fails.
 
 -----
 
