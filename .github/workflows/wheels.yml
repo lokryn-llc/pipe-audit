@@ -33,6 +33,14 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: '2_28'
           args: --release --locked --out dist
+          # Vendored OpenSSL's Configure needs perl modules the manylinux
+          # images leave out (x86_64 is AlmaLinux, aarch64 is a Debian cross image).
+          before-script-linux: |
+            if command -v dnf >/dev/null; then
+              dnf install -y perl-IPC-Cmd perl-FindBin perl-File-Compare perl-File-Copy perl-Time-Piece
+            elif command -v apt-get >/dev/null; then
+              apt-get update && apt-get install -y perl make
+            fi
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-linux-${{ matrix.target }}
@@ -43,7 +51,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-13
+          # Intel wheels are cross-compiled on Apple silicon runners.
+          - runner: macos-14
             target: x86_64
           - runner: macos-14
             target: aarch64
