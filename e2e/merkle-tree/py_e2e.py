@@ -20,6 +20,8 @@ import pipe_audit
 
 HERE = Path(__file__).resolve().parent
 MT = sys.argv[1] if len(sys.argv) > 1 else "-"
+if MT != "-":
+    MT = str(Path(MT).resolve())  # the script changes directory below
 
 
 def log_name(days_ago: int) -> str:
