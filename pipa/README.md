@@ -1,17 +1,30 @@
 
 # pipe-audit (pipa CLI)
 
-**A standalone CLI for universal data validation and compliance audits.**
+**The `pipa` CLI: data contracts in TOML, routing to destination or quarantine, and a verifiable audit trail.**
 
-The `pipe-audit` crate provides the `pipa` binary, a command-line tool that helps **data engineers, developers, and technical managers** enforce reproducible, compliance-grade validation without heavy setup. It is built on the `pipe-audit-core` engine.
+The `pipe-audit` crate provides the `pipa` binary. It validates CSV and Parquet
+files against TOML contracts, routes each file by the result, and records
+every step in a sealed audit log. It is built on the `pipe-audit-core` engine.
 
 ---
 
 ## ✨ Features
-- **Cloud storage integration**: Azure Blob, Google Cloud Storage, Amazon S3
-- **Compliance-grade audit logging**: Tamper-resistant, JSON-structured logs for every action
-- **Simple TOML configuration**: Define contracts, profiles, and validation rules in plain TOML
-- **Standalone and easy to install**: No external dependencies besides the Rust toolchain
+- **Contracts in a few lines of TOML.** File, column and multi-column rules
+  (`not_null`, `unique`, `pattern`, `range`, `in_set`, `date_format`,
+  `row_count`, `outlier_sigma` and more). No Python runtime, no scaffolding
+  beyond `pipa init`.
+- **Routing after the check.** A file that passes is written to
+  `[destination]`, one that fails to `[quarantine]`: local disk, Amazon S3,
+  Azure Blob or Google Cloud Storage, as CSV or Parquet. The whole file is
+  routed (rows are not split) and the source is left in place.
+- **An audit trail you can verify.** Every run, rule result and file write is
+  logged as JSON with who ran it and where. Each routed file is recorded with
+  its location, size and SHA-256. Daily logs are sealed into an encrypted hash
+  ledger, and `pipa logs verify` reports any sealed log that was edited,
+  deleted, renamed or injected.
+- **One binary.** Installers for Windows, macOS and Linux, or embed the
+  `pipe-audit-core` library in your own Rust code.
 
 ---
 
@@ -21,7 +34,7 @@ The `pipe-audit` crate provides the `pipa` binary, a command-line tool that help
 
 The easiest way to install the `pipa` CLI is to download a pre-compiled installer for your operating system from our latest GitHub Release.
 
-**[➡️ Download the Latest Release from GitHub](https://github.com/lokryn-llc/pipe-audit-core-cli/releases/latest)**
+**[➡️ Download the Latest Release from GitHub](https://github.com/lokryn-llc/pipe-audit/releases/latest)**
 
 * **Windows:** Download the `.msi` file and run the graphical installer.
 * **macOS:** Install via Homebrew (recommended) `brew install lokryn-suite/pipa/pipe-audit`
