@@ -1,0 +1,140 @@
+# Installs the released packages from the public indexes into clean
+# environments and runs the bindings tests, the spec conformance suite, the
+# lokryn-pipe-audit shim check and the Python-only merkle-tree e2e against
+# them. Runs after a release publishes (called from wheels.yml), weekly, and
+# on demand.
+name: Released package smoke test
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: pipe-audit version (default latest on PyPI)
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      version:
+        description: pipe-audit version (default latest on PyPI)
+        type: string
+        default: ''
+      merkle_tree_version:
+        description: lokryn-merkle-tree version (default latest)
+        type: string
+        default: ''
+  schedule:
+    - cron: '17 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        run: |
+          v="${{ inputs.version }}"
+          v="${v#v}"
+          if [ -z "$v" ]; then
+            v=$(curl -fsSL https://pypi.org/pypi/pipe-audit/json | jq -r .info.version)
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "pipe-audit $v"
+
+  pypi:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+        python: ['3.11', '3.13']
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      # Tests come from the release tag so they match the installed code.
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.resolve.outputs.version }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install from PyPI (retries while a fresh release propagates)
+        shell: bash
+        run: |
+          mt="lokryn-merkle-tree[sign]>=0.2.0"
+          if [ -n "${{ inputs.merkle_tree_version }}" ]; then mt="lokryn-merkle-tree[sign]==${{ inputs.merkle_tree_version }}"; fi
+          python -m venv "$RUNNER_TEMP/venv"
+          if [ -f "$RUNNER_TEMP/venv/Scripts/python.exe" ]; then PY="$RUNNER_TEMP/venv/Scripts/python.exe"; else PY="$RUNNER_TEMP/venv/bin/python"; fi
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            "$PY" -m pip install --no-cache-dir --only-binary pipe-audit \
+              "pipe-audit==$VERSION" "lokryn-pipe-audit>=0.2.0" "$mt" pytest polars jsonschema && break
+            [ "$i" = 10 ] && exit 1
+            sleep 30
+          done
+          "$PY" -m pip list | grep -iE "pipe-audit|merkle"
+      - name: Bindings tests and spec conformance against the installed wheel
+        shell: bash
+        working-directory: python/tests
+        run: |
+          "$PY" -c "import pipe_audit, sys; assert 'site-packages' in pipe_audit.__file__, pipe_audit.__file__; assert pipe_audit.__version__ == '$VERSION', pipe_audit.__version__"
+          "$PY" -m pytest -q -p no:cacheprovider --import-mode=importlib .
+      - name: lokryn-pipe-audit shim
+        shell: bash
+        run: |
+          "$PY" - <<'PY'
+          import warnings
+          import pipe_audit
+          with warnings.catch_warnings(record=True) as caught:
+              warnings.simplefilter("always")
+              import lokryn_pipe_audit
+          assert any(issubclass(w.category, DeprecationWarning) for w in caught), caught
+          assert lokryn_pipe_audit.check_contract is pipe_audit.check_contract
+          print("shim ok:", lokryn_pipe_audit.__version__)
+          PY
+      - name: E2E with merkle-tree (bindings seal, merkle_tree verifies)
+        shell: bash
+        run: '"$PY" e2e/merkle-tree/py_e2e.py -'
+
+  crates:
+    needs: resolve
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo install from crates.io
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            cargo install --locked pipe-audit --version "$VERSION" && break
+            [ "$i" = 10 ] && exit 1
+            sleep 60
+          done
+      - name: init, run, seal and verify
+        run: |
+          pipa --version | grep -F "$VERSION"
+          cd "$(mktemp -d)"
+          pipa init
+          pipa run --all
+          printf '{"event":"smoke"}\n' > "logs/audit-$(date -u -d '-1 day' +%F).jsonl"
+          pipa health
+          pipa logs verify --all
+
+  homebrew:
+    needs: resolve
+    runs-on: macos-15
+    steps:
+      # The formula is pushed by release.yml once the GitHub Release exists.
+      - run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            brew update >/dev/null
+            brew install lokryn-llc/pipa/pipe-audit && pipa --version | grep -qF "${{ needs.resolve.outputs.version }}" && break
+            [ "$i" = 10 ] && exit 1
+            brew uninstall pipe-audit || true
+            sleep 90
+          done
+      - run: pipa --version | grep -F "${{ needs.resolve.outputs.version }}"

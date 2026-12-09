@@ -1,6 +1,6 @@
 [package]
 name = "pipe-audit-core"
-version = "0.2.1"
+version = "0.3.0"
 authors = ["Daniel Wallace"]
 edition = "2024"
 description = "TOML data contracts, routing to destination or quarantine, and a sealed audit log for data pipelines"
