@@ -108,11 +108,19 @@ fn contract_validate_fails_for_invalid_toml_and_says_why() {
 #[test]
 fn contract_validate_fails_for_a_missing_required_field() {
     let dir = project();
-    write_contract(&dir, "no_tags", "[contract]\nname = \"x\"\nversion = \"1\"\n");
-    pipa(&dir, &["contract", "validate", "no_tags"])
+    write_contract(&dir, "no_version", "[contract]\nname = \"x\"\n");
+    pipa(&dir, &["contract", "validate", "no_version"])
         .assert()
         .failure()
-        .stderr(predicate::str::contains("tags"));
+        .stderr(predicate::str::contains("version"));
+}
+
+#[test]
+fn contract_tags_are_optional() {
+    // Matches the Python package, which never required them.
+    let dir = project();
+    write_contract(&dir, "no_tags", "[contract]\nname = \"x\"\nversion = \"1\"\n");
+    pipa(&dir, &["contract", "validate", "no_tags"]).assert().success();
 }
 
 #[test]

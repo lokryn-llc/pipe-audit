@@ -14,6 +14,7 @@ pub struct Contract {
     pub name: String,
     pub version: String,
     #[allow(dead_code)]
+    #[serde(default)]
     pub tags: Vec<String>,
 }
 
@@ -69,6 +70,7 @@ pub struct Quarantine {
 pub struct SchemaContracts {
     pub contract: Contract,
     pub file: Option<FileContracts>,
+    #[serde(default)]
     pub columns: Vec<ColumnContracts>,
     pub compound_unique: Option<Vec<CompoundUnique>>,
     pub source: Option<Source>,

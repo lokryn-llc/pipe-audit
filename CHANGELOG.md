@@ -36,6 +36,8 @@ All notable changes to this project will be documented in this file.
 - The ledger lives in the logger's log directory (`<logs_dir>/hash_ledger.enc`)
   instead of always `logs/`.
 - `VerificationSummary` and `LogVerification` gained an `error` field.
+- `[contract] tags` and `[[columns]]` are optional, as they already were in the
+  Python package (a contract can carry only file-level rules).
 
 ## [0.2.1] - 2025-11-10
 ### Changed
