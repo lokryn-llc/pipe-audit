@@ -25,10 +25,7 @@ impl Project {
     fn sealed() -> Self {
         let p = Self::init();
         for days_ago in [3, 2, 1] {
-            p.write_log(
-                days_ago,
-                &format!("{{\"event\":\"seed\",\"day\":{days_ago}}}\n"),
-            );
+            p.write_log(days_ago, &format!("{{\"event\":\"seed\",\"day\":{days_ago}}}\n"));
         }
         p.pipa(&["health"]).assert().success();
         p.verify().assert().success();
@@ -36,9 +33,7 @@ impl Project {
     }
 
     fn init() -> Self {
-        let p = Project {
-            dir: TempDir::new().unwrap(),
-        };
+        let p = Project { dir: TempDir::new().unwrap() };
         p.pipa(&["init"]).assert().success();
         p
     }
@@ -84,9 +79,7 @@ impl Project {
 }
 
 fn date(days_ago: i64) -> String {
-    (Utc::now().date_naive() - Duration::days(days_ago))
-        .format("%Y-%m-%d")
-        .to_string()
+    (Utc::now().date_naive() - Duration::days(days_ago)).format("%Y-%m-%d").to_string()
 }
 
 /// Verification failed with exit code 1 and printed `needle`.
@@ -98,10 +91,7 @@ fn assert_fails_with(cmd: &mut Command, needle: &str) {
         String::from_utf8_lossy(&o.stdout),
         String::from_utf8_lossy(&o.stderr)
     );
-    assert!(
-        text.contains(needle),
-        "expected {needle:?} in output:\n{text}"
-    );
+    assert!(text.contains(needle), "expected {needle:?} in output:\n{text}");
 }
 
 // ---------------------------------------------------------------------------
@@ -120,19 +110,17 @@ fn sealed_logs_verify_and_stay_verified_across_commands() {
     for args in [&["health"][..], &["contract", "list"], &["profile", "list"]] {
         p.pipa(args).assert().success();
     }
-    p.verify().assert().success().stdout(
-        predicate::str::contains(Project::log_name(1)).and(predicate::str::contains("verified")),
-    );
+    p.verify()
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(Project::log_name(1)).and(predicate::str::contains("verified")));
 }
 
 #[test]
 fn todays_open_log_is_not_reported() {
     let p = Project::sealed();
     p.write_log(0, "{\"event\":\"today\"}\n");
-    p.verify()
-        .assert()
-        .success()
-        .stdout(predicate::str::contains(Project::log_name(0)).not());
+    p.verify().assert().success().stdout(predicate::str::contains(Project::log_name(0)).not());
 }
 
 // ---------------------------------------------------------------------------
@@ -143,9 +131,7 @@ fn todays_open_log_is_not_reported() {
 fn every_kind_of_edit_to_a_sealed_log_is_detected() {
     type Edit = fn(&[u8]) -> Vec<u8>;
     let edits: [(&str, Edit); 6] = [
-        ("append a line", |b| {
-            [b, b"{\"event\":\"forged\"}\n"].concat()
-        }),
+        ("append a line", |b| [b, b"{\"event\":\"forged\"}\n"].concat()),
         ("flip one byte", |b| {
             let mut v = b.to_vec();
             v[2] ^= 0x01;
@@ -154,11 +140,7 @@ fn every_kind_of_edit_to_a_sealed_log_is_detected() {
         ("truncate", |b| b[..b.len() - 1].to_vec()),
         ("empty the file", |_| Vec::new()),
         ("add a trailing newline", |b| [b, b"\n"].concat()),
-        ("CRLF line endings", |b| {
-            String::from_utf8_lossy(b)
-                .replace('\n', "\r\n")
-                .into_bytes()
-        }),
+        ("CRLF line endings", |b| String::from_utf8_lossy(b).replace('\n', "\r\n").into_bytes()),
     ];
     for (what, edit) in edits {
         let p = Project::sealed();
@@ -197,31 +179,18 @@ fn restoring_the_original_bytes_verifies_again() {
 fn deleted_sealed_log_is_reported_missing() {
     let p = Project::sealed();
     fs::remove_file(p.log_path(3)).unwrap();
-    assert_fails_with(
-        &mut p.verify(),
-        &format!("{} missing", Project::log_name(3)),
-    );
+    assert_fails_with(&mut p.verify(), &format!("{} missing", Project::log_name(3)));
 }
 
 #[test]
 fn renamed_sealed_log_is_reported() {
     let p = Project::sealed();
-    fs::rename(
-        p.log_path(3),
-        p.path().join("logs").join(Project::log_name(10)),
-    )
-    .unwrap();
+    fs::rename(p.log_path(3), p.path().join("logs").join(Project::log_name(10))).unwrap();
     let mut cmd = p.verify();
     let out = cmd.assert().failure().code(1);
     let stdout = String::from_utf8_lossy(&out.get_output().stdout).to_string();
-    assert!(
-        stdout.contains(&format!("{} missing", Project::log_name(3))),
-        "{stdout}"
-    );
-    assert!(
-        stdout.contains(&format!("{} unsealed", Project::log_name(10))),
-        "{stdout}"
-    );
+    assert!(stdout.contains(&format!("{} missing", Project::log_name(3))), "{stdout}");
+    assert!(stdout.contains(&format!("{} unsealed", Project::log_name(10))), "{stdout}");
 }
 
 #[test]
@@ -246,16 +215,10 @@ fn backdated_injected_log_stays_unsealed() {
     // Every command that logs an event triggers sealing. None of them may
     // seal a log older than the newest sealed one.
     for _ in 0..2 {
-        assert_fails_with(
-            &mut p.verify(),
-            &format!("{} unsealed", Project::log_name(30)),
-        );
+        assert_fails_with(&mut p.verify(), &format!("{} unsealed", Project::log_name(30)));
         p.pipa(&["health"]).assert().success();
     }
-    assert_fails_with(
-        &mut p.verify(),
-        &format!("{} unsealed", Project::log_name(30)),
-    );
+    assert_fails_with(&mut p.verify(), &format!("{} unsealed", Project::log_name(30)));
 }
 
 #[test]
@@ -266,10 +229,7 @@ fn log_injected_between_sealed_days_stays_unsealed() {
     p.pipa(&["health"]).assert().success();
     p.write_log(3, "{\"event\":\"gap filler\"}\n");
     p.pipa(&["health"]).assert().success();
-    assert_fails_with(
-        &mut p.verify(),
-        &format!("{} unsealed", Project::log_name(3)),
-    );
+    assert_fails_with(&mut p.verify(), &format!("{} unsealed", Project::log_name(3)));
 }
 
 #[test]
@@ -287,12 +247,7 @@ fn a_new_days_log_is_sealed_normally() {
 #[test]
 fn non_audit_files_in_logs_dir_are_ignored() {
     let p = Project::sealed();
-    for name in [
-        "notes.txt",
-        "audit-latest.jsonl",
-        "audit-2025-02-30.jsonl",
-        ".hash_ledger.enc.tmp",
-    ] {
+    for name in ["notes.txt", "audit-latest.jsonl", "audit-2025-02-30.jsonl", ".hash_ledger.enc.tmp"] {
         fs::write(p.path().join("logs").join(name), "x").unwrap();
     }
     p.pipa(&["health"]).assert().success();
@@ -339,10 +294,7 @@ fn rolling_the_ledger_back_is_detected_until_the_next_seal() {
 
     // Restore the older ledger, which never sealed day 2.
     fs::write(p.ledger(), old_ledger).unwrap();
-    assert_fails_with(
-        &mut p.verify(),
-        &format!("{} unsealed", Project::log_name(2)),
-    );
+    assert_fails_with(&mut p.verify(), &format!("{} unsealed", Project::log_name(2)));
 
     // Known gap: day 2 is newer than anything in the rolled-back ledger, so
     // the next command seals it again, as it would seal a day that simply had
@@ -355,10 +307,7 @@ fn rolling_the_ledger_back_is_detected_until_the_next_seal() {
 #[test]
 fn corrupted_ledger_fails_cleanly_without_panicking() {
     let cases: [(&str, Vec<u8>); 4] = [
-        (
-            "random bytes",
-            b"garbage-bytes-that-will-not-decrypt".to_vec(),
-        ),
+        ("random bytes", b"garbage-bytes-that-will-not-decrypt".to_vec()),
         ("shorter than nonce", b"short".to_vec()),
         ("empty file", Vec::new()),
         ("one flipped bit", Vec::new()), // filled in below
@@ -377,11 +326,7 @@ fn corrupted_ledger_fails_cleanly_without_panicking() {
 
         let out = p.verify().assert().failure();
         let code = out.get_output().status.code();
-        assert_eq!(
-            code,
-            Some(1),
-            "{what}: expected clean failure, got {code:?}"
-        );
+        assert_eq!(code, Some(1), "{what}: expected clean failure, got {code:?}");
         let stderr = String::from_utf8_lossy(&out.get_output().stderr).to_string();
         assert!(stderr.contains("ledger is unreadable"), "{what}: {stderr}");
 
@@ -423,10 +368,7 @@ fn missing_key_fails_cleanly_and_does_not_brick_the_cli() {
 #[test]
 fn verify_date_checks_one_day() {
     let p = Project::sealed();
-    p.verify_date(&date(2))
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("verified"));
+    p.verify_date(&date(2)).assert().success().stdout(predicate::str::contains("verified"));
     fs::write(p.log_path(2), "tampered\n").unwrap();
     assert_fails_with(&mut p.verify_date(&date(2)), "mismatched");
     p.verify_date(&date(3)).assert().success();
@@ -497,8 +439,5 @@ fn concurrent_runs_do_not_crash_or_corrupt_the_ledger() {
         .filter_map(|e| e.ok())
         .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
         .collect();
-    assert!(
-        leftovers.is_empty(),
-        "temp files left behind: {leftovers:?}"
-    );
+    assert!(leftovers.is_empty(), "temp files left behind: {leftovers:?}");
 }

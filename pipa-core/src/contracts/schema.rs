@@ -91,9 +91,10 @@ pub struct SchemaContracts {
 /// // loads "contracts/people.toml"
 /// ```
 pub fn load_contract_for_file(path: &Path) -> Result<SchemaContracts, ValidationError> {
-    let stem = path.file_stem().and_then(|s| s.to_str()).ok_or_else(|| {
-        ValidationError::ContractParse(format!("invalid contract path: {}", path.display()))
-    })?;
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| ValidationError::ContractParse(format!("invalid contract path: {}", path.display())))?;
     let contract_path = format!("contracts/{}.toml", stem);
 
     let toml_str = std::fs::read_to_string(&contract_path)

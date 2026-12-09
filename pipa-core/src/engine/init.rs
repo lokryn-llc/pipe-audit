@@ -6,9 +6,9 @@ use std::path::Path;
 
 // Import necessary crates for CSV generation and fake data
 use csv::Writer;
+use fake::{Dummy, Fake, Faker};
 use fake::faker::internet::en::SafeEmail;
 use fake::faker::name::en::{FirstName, LastName};
-use fake::{Dummy, Fake, Faker};
 use serde::Serialize;
 
 /// Represents a single customer record for our sample CSV.
@@ -34,7 +34,7 @@ fn create_sample_csv(path: &Path) -> Result<(), Box<dyn Error>> {
         // The generation logic itself remains the same
         let mut customer: Customer = Faker.fake();
         customer.id = i;
-
+        
         wtr.serialize(customer)?;
     }
 
