@@ -122,7 +122,11 @@ Once a day is over, its log's SHA-256 is appended to `logs/ledger.jsonl`.
 Records are hash-chained, and the Merkle root over all of them is signed as a
 [C2SP checkpoint](https://c2sp.org/tlog-checkpoint) in `logs/checkpoint`
 (Lokryn ledger format 1, shared with
-[merkle-tree](https://github.com/lokryn-llc/merkle-tree)).
+[merkle-tree](https://github.com/lokryn-llc/merkle-tree)). Each record's
+content is the fields `["pipe-audit/seal/1", sealed_at, file, sha256]`, each a
+big-endian u32 byte length followed by its UTF-8 bytes, so any format 1
+verifier can recompute the chain; `e2e/merkle-tree/` checks this with
+merkle-tree's Python and Go verifiers.
 
 | Setting | Default | What it is |
 |---|---|---|
