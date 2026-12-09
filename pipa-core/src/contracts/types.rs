@@ -69,16 +69,29 @@ pub enum ContractType {
         max: Option<usize>,
     },
     Exists,
+}
 
-    // Experimental / unused rules
-    #[allow(dead_code)]
-    MinBetween {
-        min: i64,
-        max: i64,
-    },
-    #[allow(dead_code)]
-    MaxBetween {
-        min: i64,
-        max: i64,
-    },
+impl ContractType {
+    /// The rule's name as written in contracts and in results.
+    pub fn rule_name(&self) -> &'static str {
+        match self {
+            ContractType::NotNull => "not_null",
+            ContractType::Unique => "unique",
+            ContractType::Pattern { .. } => "pattern",
+            ContractType::MaxLength { .. } => "max_length",
+            ContractType::Range { .. } => "range",
+            ContractType::InSet { .. } => "in_set",
+            ContractType::NotInSet { .. } => "not_in_set",
+            ContractType::Boolean { .. } => "boolean",
+            ContractType::Type { .. } => "type",
+            ContractType::DateFormat { .. } => "date_format",
+            ContractType::OutlierSigma { .. } => "outlier_sigma",
+            ContractType::Distinctness { .. } => "distinctness",
+            ContractType::Completeness { .. } => "completeness",
+            ContractType::MeanBetween { .. } => "mean_between",
+            ContractType::StdevBetween { .. } => "stdev_between",
+            ContractType::RowCount { .. } => "row_count",
+            ContractType::Exists => "exists",
+        }
+    }
 }

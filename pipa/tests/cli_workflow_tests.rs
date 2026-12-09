@@ -235,3 +235,31 @@ location = "data/flags.csv"
     );
     pipa(&dir, &["run", "flags"]).assert().success();
 }
+
+#[test]
+fn contract_validate_reports_every_typo_with_a_suggestion() {
+    let dir = project();
+    write_contract(
+        &dir,
+        "typos",
+        "[contract]\nname = \"x\"\nversion = \"1\"\n\
+         [[columns]]\nname = \"a\"\nvalidation = [{ rule = \"not_nul\" }]\n\
+         [destinaton]\ntype = \"local\"\n",
+    );
+    pipa(&dir, &["contract", "validate", "typos"])
+        .assert()
+        .failure()
+        .code(1)
+        .stderr(predicate::str::contains("did you mean `not_null`?"))
+        .stderr(predicate::str::contains("did you mean `destination`?"));
+}
+
+#[test]
+fn contract_schema_prints_json_schema() {
+    let dir = TempDir::new().unwrap();
+    let out = pipa(&dir, &["contract", "schema"]).assert().success();
+    let schema: serde_json::Value =
+        serde_json::from_slice(&out.get_output().stdout).expect("valid JSON");
+    assert_eq!(schema["additionalProperties"], serde_json::json!(false));
+    assert!(schema["properties"]["destination"].is_object());
+}

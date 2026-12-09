@@ -9,7 +9,7 @@ pub struct OutlierSigmaValidator {
 
 impl Validator for OutlierSigmaValidator {
     fn name(&self) -> &'static str {
-        "OutlierSigma"
+        "outlier_sigma"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

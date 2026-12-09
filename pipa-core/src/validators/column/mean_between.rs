@@ -10,7 +10,7 @@ pub struct MeanBetweenValidator {
 
 impl Validator for MeanBetweenValidator {
     fn name(&self) -> &'static str {
-        "MeanBetween"
+        "mean_between"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

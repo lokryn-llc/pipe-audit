@@ -7,7 +7,7 @@ pub struct UniqueValidator;
 
 impl Validator for UniqueValidator {
     fn name(&self) -> &'static str {
-        "Unique"
+        "unique"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {
