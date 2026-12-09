@@ -52,9 +52,9 @@ jobs:
       matrix:
         include:
           # Intel wheels are cross-compiled on Apple silicon runners.
-          - runner: macos-14
+          - runner: macos-15
             target: x86_64
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64
     runs-on: ${{ matrix.runner }}
     steps:
@@ -107,7 +107,7 @@ jobs:
         include:
           - runner: ubuntu-latest
             artifact: wheels-linux-x86_64
-          - runner: macos-14
+          - runner: macos-15
             artifact: wheels-macos-aarch64
           - runner: windows-latest
             artifact: wheels-windows-x64
