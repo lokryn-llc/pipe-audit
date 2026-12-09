@@ -22,7 +22,7 @@ pub struct BooleanValidator {
 
 impl Validator for BooleanValidator {
     fn name(&self) -> &'static str {
-        "Boolean"
+        "boolean"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

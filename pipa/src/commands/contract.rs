@@ -150,3 +150,12 @@ mod tests {
         assert!(contracts_dir.join("contract3.toml").exists());
     }
 }
+
+/// Print the spec v1 JSON Schema to stdout.
+pub fn schema() {
+    let schema = pipa::spec::json_schema();
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&schema).expect("schema serializes")
+    );
+}

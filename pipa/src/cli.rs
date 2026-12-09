@@ -95,6 +95,12 @@ pub enum ContractCommands {
         /// Contract name (without `.toml` extension).
         name: String,
     },
+
+    /// Print the JSON Schema for contract spec v1.
+    ///
+    /// Point an editor's TOML language server at it for completion and
+    /// inline errors.
+    Schema,
 }
 
 /// Profile-related subcommands.

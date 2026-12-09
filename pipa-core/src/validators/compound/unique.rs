@@ -9,7 +9,7 @@ pub struct CompoundUniqueValidator {
 
 impl CompoundValidator for CompoundUniqueValidator {
     fn name(&self) -> &'static str {
-        "CompoundUnique"
+        "compound_unique"
     }
 
     fn validate(&self, df: &DataFrame) -> ValidationResult<ValidationReport> {

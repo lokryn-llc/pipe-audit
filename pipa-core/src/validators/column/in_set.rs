@@ -10,7 +10,7 @@ pub struct InSetValidator {
 
 impl Validator for InSetValidator {
     fn name(&self) -> &'static str {
-        "InSet"
+        "in_set"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

@@ -9,7 +9,7 @@ pub struct FileCompletenessValidator {
 
 impl FileValidator for FileCompletenessValidator {
     fn name(&self) -> &'static str {
-        "FileCompleteness"
+        "completeness"
     }
 
     fn validate(&self, df: &DataFrame) -> ValidationResult<ValidationReport> {

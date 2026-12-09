@@ -9,7 +9,7 @@ pub struct DistinctnessValidator {
 
 impl Validator for DistinctnessValidator {
     fn name(&self) -> &'static str {
-        "Distinctness"
+        "distinctness"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

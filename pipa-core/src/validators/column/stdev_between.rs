@@ -10,7 +10,7 @@ pub struct StdevBetweenValidator {
 
 impl Validator for StdevBetweenValidator {
     fn name(&self) -> &'static str {
-        "StdevBetween"
+        "stdev_between"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

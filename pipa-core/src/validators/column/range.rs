@@ -10,7 +10,7 @@ pub struct RangeValidator {
 
 impl Validator for RangeValidator {
     fn name(&self) -> &'static str {
-        "Range"
+        "range"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

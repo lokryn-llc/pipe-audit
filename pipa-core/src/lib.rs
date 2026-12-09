@@ -92,3 +92,21 @@ pub mod audit_logging {
     pub use crate::logging::{AuditLogger, JsonlLogger, NoOpLogger};
     pub use crate::logging::schema::{AuditLogEntry, Contract, Target, RuleResult, Executor, ProcessSummary};
 }
+
+/// Contract spec v1: strict checking and the JSON Schema.
+///
+/// `check_str` reports every unknown key, unknown or misplaced rule, wrong
+/// type and out-of-range value in a contract, with "did you mean"
+/// suggestions. `json_schema` returns the same rules as JSON Schema for
+/// editors.
+pub mod spec {
+    pub use crate::contracts::spec::{RULES_JSON, SPEC_VERSION, SpecError, check, json_schema};
+
+    /// Parse TOML text and check it against spec v1.
+    ///
+    /// Returns `Err` only when the text is not valid TOML.
+    pub fn check_str(toml_text: &str) -> Result<Vec<SpecError>, String> {
+        let doc: toml::Value = toml::from_str(toml_text).map_err(|e| e.to_string())?;
+        Ok(check(&doc))
+    }
+}

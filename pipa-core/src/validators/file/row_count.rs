@@ -9,7 +9,7 @@ pub struct RowCountValidator {
 
 impl FileValidator for RowCountValidator {
     fn name(&self) -> &'static str {
-        "RowCount"
+        "row_count"
     }
 
     fn validate(&self, df: &DataFrame) -> ValidationResult<ValidationReport> {

@@ -2,6 +2,28 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+### Added
+- Contract spec v1 (`pipa-core/spec/v1/`): one rule table (`rules.json`)
+  shared with the Python package, a JSON Schema (`pipa contract schema`), and
+  a shared conformance suite of 24 cases that both implementations run.
+- `[contract] spec = 1` declares the spec version. Omitted means 1; any other
+  value is rejected.
+
+### Changed
+- Contracts are checked strictly. Unknown sections, keys, rules and rule
+  parameters, rules at the wrong level, wrong types and out-of-range values
+  are all reported at once, with "did you mean" suggestions, instead of
+  being silently ignored.
+- Result `rule` names are the contract names (`not_null`, `row_count`,
+  `compound_unique`) instead of `NotNull`, `RowCount`, `CompoundUnique`.
+  File-level completeness reports as `completeness` on column `file`.
+- A rule on a column that is not in the data now fails with
+  ``column `x` not found`` instead of aborting the whole run.
+- `exists` now reports `pass` instead of being dropped.
+
+### Removed
+- `min_between` and `max_between`, which parsed but never ran.
+
 ### Fixed
 - A Parquet source routed to `[destination]` or `[quarantine]` without a
   `format` was written as CSV bytes into a `.parquet` file. Output now defaults

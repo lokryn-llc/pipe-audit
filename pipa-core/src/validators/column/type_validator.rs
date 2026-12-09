@@ -21,7 +21,7 @@ pub struct TypeValidator {
 
 impl Validator for TypeValidator {
     fn name(&self) -> &'static str {
-        "Type"
+        "type"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

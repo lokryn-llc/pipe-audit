@@ -17,7 +17,7 @@
 
 use crate::contracts::{ContractType, SchemaContracts};
 use crate::drivers::get_driver;
-use crate::logging::error::ValidationResult;
+use crate::logging::error::{ValidationError, ValidationResult};
 use crate::logging::schema::{AuditLogEntry, Contract, Executor, RuleResult};
 use crate::logging::writer::log_event;
 use crate::validators::column::{
@@ -152,6 +152,16 @@ pub fn validate_dataframe(
     // --- File-Level Validation ---
     if let Some(file_contracts) = &contracts.file {
         for contract_rule in &file_contracts.validation {
+            if let ContractType::Exists = contract_rule {
+                // The data was found and parsed, so the file exists.
+                results.push(RuleResult {
+                    column: "file".to_string(),
+                    rule: "exists".to_string(),
+                    result: "pass".to_string(),
+                    details: None,
+                });
+                continue;
+            }
             let validator: Box<dyn FileValidator> = match contract_rule {
                 ContractType::RowCount { min, max } => Box::new(RowCountValidator {
                     min: *min,
@@ -160,7 +170,12 @@ pub fn validate_dataframe(
                 ContractType::Completeness { min_ratio } => Box::new(FileCompletenessValidator {
                     min_ratio: *min_ratio,
                 }),
-                _ => continue, // skip unsupported rules at file level
+                other => {
+                    return Err(ValidationError::ContractParse(format!(
+                        "rule {:?} is not allowed at file level",
+                        other
+                    )));
+                }
             };
             let report = validator.validate(df)?;
             results.push(RuleResult {
@@ -174,6 +189,19 @@ pub fn validate_dataframe(
 
     // --- Column-Level Validation ---
     for col in &contracts.columns {
+        if df.column(&col.name).is_err() {
+            // A missing column fails every rule on it instead of aborting
+            // the whole run, so the report still covers the other columns.
+            for contract_rule in &col.validation {
+                results.push(RuleResult {
+                    column: col.name.clone(),
+                    rule: contract_rule.rule_name().to_string(),
+                    result: "fail".to_string(),
+                    details: Some(format!("column `{}` not found", col.name)),
+                });
+            }
+            continue;
+        }
         for contract_rule in &col.validation {
             let validator: Box<dyn Validator> = match contract_rule {
                 ContractType::NotNull => Box::new(NotNullValidator),
@@ -218,7 +246,12 @@ pub fn validate_dataframe(
                 ContractType::Distinctness { min_ratio } => Box::new(DistinctnessValidator {
                     min_ratio: *min_ratio,
                 }),
-                _ => continue, // skip unsupported rules at column level
+                other => {
+                    return Err(ValidationError::ContractParse(format!(
+                        "rule {:?} is not allowed at column level",
+                        other
+                    )));
+                }
             };
 
             let report = validator.validate(df, &col.name)?;
@@ -234,6 +267,29 @@ pub fn validate_dataframe(
     // --- Compound-Level Validation ---
     if let Some(compounds) = &contracts.compound_unique {
         for cu in compounds {
+            let missing: Vec<&str> = cu
+                .columns
+                .iter()
+                .filter(|c| df.column(c).is_err())
+                .map(|c| c.as_str())
+                .collect();
+            if !missing.is_empty() {
+                results.push(RuleResult {
+                    column: "compound".to_string(),
+                    rule: "compound_unique".to_string(),
+                    result: "fail".to_string(),
+                    details: Some(format!(
+                        "column{} {} not found",
+                        if missing.len() == 1 { "" } else { "s" },
+                        missing
+                            .iter()
+                            .map(|c| format!("`{}`", c))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )),
+                });
+                continue;
+            }
             let validator: Box<dyn CompoundValidator> = Box::new(CompoundUniqueValidator {
                 columns: cu.columns.clone(),
             });

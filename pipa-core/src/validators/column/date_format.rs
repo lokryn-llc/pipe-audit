@@ -21,7 +21,7 @@ pub struct DateFormatValidator {
 
 impl Validator for DateFormatValidator {
     fn name(&self) -> &'static str {
-        "DateFormat"
+        "date_format"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {
