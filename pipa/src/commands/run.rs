@@ -51,8 +51,8 @@ pub async fn run_all() -> bool {
 
                 // Run validation via engine API
                 match run_contract_validation(&logger, contract_name, &executor, true).await {
-                    Ok((outcome, message)) => {
-                        println!("{}", message);
+                    Ok((outcome, _message)) => {
+                        // The engine already printed the completion message.
                         if !outcome.passed {
                             succeeded = false;
                             eprintln!(
@@ -61,12 +61,9 @@ pub async fn run_all() -> bool {
                             );
                         }
                     }
-                    Err(_) => {
+                    Err(e) => {
                         succeeded = false;
-                        eprintln!(
-                            "❌ Validation failed for {}. Check logs for details.",
-                            contract_name
-                        );
+                        eprintln!("❌ Validation could not run for {}: {}", contract_name, e);
                     }
                 }
             }
@@ -125,8 +122,8 @@ pub async fn run_single(contract_name: &str) -> bool {
 
     // Run validation via engine API
     match run_contract_validation(&logger, contract_name, &executor, true).await {
-        Ok((outcome, message)) => {
-            println!("{}", message);
+        Ok((outcome, _message)) => {
+            // The engine already printed the completion message.
             if !outcome.passed {
                 eprintln!(
                     "⚠️  Validation completed with {} failures out of {} checks",
@@ -136,11 +133,8 @@ pub async fn run_single(contract_name: &str) -> bool {
             }
             outcome.passed
         }
-        Err(_) => {
-            eprintln!(
-                "❌ Validation failed for {}. Check logs for details.",
-                contract_name
-            );
+        Err(e) => {
+            eprintln!("❌ Validation could not run for {}: {}", contract_name, e);
             false
         }
     }

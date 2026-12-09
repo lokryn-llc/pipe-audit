@@ -146,23 +146,27 @@ pub async fn run_contract_validation<L: AuditLogger>(
                     match FileMovement::write_success_data(&df, original_location, dest, &profiles)
                         .await
                     {
-                        Ok(_) => logger.log_and_print(
-                            &AuditLogEntry {
-                                timestamp: Utc::now().to_rfc3339(),
-                                level: "AUDIT",
-                                event: "movement_success",
-                                contract: Some(crate::logging::schema::Contract {
-                                    name: &contracts.contract.name,
-                                    version: &contracts.contract.version,
-                                }),
-                                target: None,
-                                results: None,
-                                executor: executor.clone(),
-                                details: Some("Data written to destination"),
-                                summary: None,
-                            },
-                            "✅ Data written to destination",
-                        ),
+                        Ok(receipt) => {
+                            let details =
+                                format!("{}: {}", "Data written to destination", receipt.details());
+                            logger.log_and_print(
+                                &AuditLogEntry {
+                                    timestamp: Utc::now().to_rfc3339(),
+                                    level: "AUDIT",
+                                    event: "movement_success",
+                                    contract: Some(crate::logging::schema::Contract {
+                                        name: &contracts.contract.name,
+                                        version: &contracts.contract.version,
+                                    }),
+                                    target: None,
+                                    results: None,
+                                    executor: executor.clone(),
+                                    details: Some(&details),
+                                    summary: None,
+                                },
+                                &format!("✅ Data written to destination ({})", receipt.location),
+                            );
+                        }
                         Err(e) => logger.log_and_print(
                             &AuditLogEntry {
                                 timestamp: Utc::now().to_rfc3339(),
@@ -214,23 +218,27 @@ pub async fn run_contract_validation<L: AuditLogger>(
                     )
                     .await
                     {
-                        Ok(_) => logger.log_and_print(
-                            &AuditLogEntry {
-                                timestamp: Utc::now().to_rfc3339(),
-                                level: "AUDIT",
-                                event: "movement_quarantine",
-                                contract: Some(crate::logging::schema::Contract {
-                                    name: &contracts.contract.name,
-                                    version: &contracts.contract.version,
-                                }),
-                                target: None,
-                                results: None,
-                                executor: executor.clone(),
-                                details: Some("Data written to quarantine"),
-                                summary: None,
-                            },
-                            "⚠️ Data quarantined",
-                        ),
+                        Ok(receipt) => {
+                            let details =
+                                format!("{}: {}", "Data written to quarantine", receipt.details());
+                            logger.log_and_print(
+                                &AuditLogEntry {
+                                    timestamp: Utc::now().to_rfc3339(),
+                                    level: "AUDIT",
+                                    event: "movement_quarantine",
+                                    contract: Some(crate::logging::schema::Contract {
+                                        name: &contracts.contract.name,
+                                        version: &contracts.contract.version,
+                                    }),
+                                    target: None,
+                                    results: None,
+                                    executor: executor.clone(),
+                                    details: Some(&details),
+                                    summary: None,
+                                },
+                                &format!("⚠️ Data quarantined ({})", receipt.location),
+                            );
+                        }
                         Err(e) => logger.log_and_print(
                             &AuditLogEntry {
                                 timestamp: Utc::now().to_rfc3339(),

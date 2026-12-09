@@ -13,6 +13,8 @@ pub struct LogVerification {
     pub malformed: usize,
     pub unsealed: usize,
     pub files: Vec<FileVerification>,
+    /// Why verification could not be carried out, if it could not.
+    pub error: Option<String>,
 }
 
 /// Verify logs for a specific date or all logs
@@ -23,12 +25,13 @@ pub fn verify_logs<L: AuditLogger>(logger: &L, date: Option<&str>) -> (LogVerifi
         verify_all()
     };
 
-    let all_valid = summary.mismatched == 0
+    let all_valid = summary.error.is_none()
+        && summary.mismatched == 0
         && summary.missing == 0
         && summary.malformed == 0
         && summary.unsealed == 0;
 
-    let details = format!(
+    let mut details = format!(
         "valid={}, verified={}, mismatched={}, missing={}, malformed={}, unsealed={}",
         all_valid,
         summary.verified,
@@ -37,6 +40,9 @@ pub fn verify_logs<L: AuditLogger>(logger: &L, date: Option<&str>) -> (LogVerifi
         summary.malformed,
         summary.unsealed
     );
+    if let Some(err) = &summary.error {
+        details.push_str(&format!(", error={err}"));
+    }
 
     let message = log_action(logger, "logs_verified", Some(&details), None, None, None);
 
@@ -49,6 +55,7 @@ pub fn verify_logs<L: AuditLogger>(logger: &L, date: Option<&str>) -> (LogVerifi
             malformed: summary.malformed,
             unsealed: summary.unsealed,
             files: summary.files,
+            error: summary.error,
         },
         message,
     )

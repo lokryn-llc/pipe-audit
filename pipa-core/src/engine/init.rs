@@ -1,5 +1,5 @@
 use crate::logging::init::init_logging;
-use crate::logging::ledger::ensure_ledger_key_exists;
+use crate::logging::ledger::{ensure_genesis_ledger, ensure_ledger_key_exists, ledger_path_in};
 use std::error::Error;
 use std::fs;
 use std::path::Path;
@@ -47,6 +47,12 @@ pub fn init_project() -> Result<String, Box<dyn Error>> {
     ensure_ledger_key_exists();
 
     let mut actions = Vec::new();
+
+    let logs_dir = Path::new("logs");
+    if !ledger_path_in(logs_dir).exists() {
+        ensure_genesis_ledger(logs_dir)?;
+        actions.push("Started audit log ledger");
+    }
 
     // --- Create Directories ---
     let contracts_dir = Path::new("contracts");
@@ -107,7 +113,7 @@ tags = ["pii", "critical"]
 
 [file]
 validation = [
-  { rule = "row_count", min = 0, max = 20}
+  { rule = "row_count", min = 1, max = 1000 }
 ]
 
 [[columns]]
@@ -118,9 +124,9 @@ validation = [
 ]
 
 [[columns]]
-name = "email
+name = "email"
 validation = [
-  { rule = "pattern", pattern = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$" }
+  { rule = "pattern", pattern = '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' }
 ]
 
 [source]

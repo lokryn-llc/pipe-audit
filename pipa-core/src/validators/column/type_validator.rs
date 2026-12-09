@@ -3,6 +3,18 @@
 use crate::validators::{ValidationReport, ValidationResult, Validator};
 use polars::prelude::*;
 
+/// Normalize a dtype name so contracts can say `int64`, `Int64`, `str`,
+/// `bool` or `datetime` (matching the Python package) as well as the Polars
+/// debug name (`Int64`, `String`, `Datetime(Microseconds, None)`).
+fn normalize_dtype(name: &str) -> String {
+    let base = name.split('(').next().unwrap_or(name).trim().to_ascii_lowercase();
+    match base.as_str() {
+        "str" | "utf8" => "string".to_string(),
+        "bool" => "boolean".to_string(),
+        _ => base,
+    }
+}
+
 pub struct TypeValidator {
     pub dtype: String,
 }
@@ -17,7 +29,7 @@ impl Validator for TypeValidator {
 
         let actual_dtype = format!("{:?}", series.dtype());
 
-        if actual_dtype == self.dtype {
+        if normalize_dtype(&actual_dtype) == normalize_dtype(&self.dtype) {
             Ok(ValidationReport {
                 status: "pass",
                 details: None,
@@ -100,5 +112,21 @@ mod tests {
         };
         let report = validator.validate(&df, "col").unwrap();
         assert_eq!(report.status, "fail");
+    }
+
+    #[test]
+    fn dtype_names_are_case_insensitive_and_accept_python_aliases() {
+        let ints = make_i64_df(&[1, 2]);
+        for name in ["int64", "Int64", "INT64"] {
+            let v = TypeValidator { dtype: name.to_string() };
+            assert_eq!(v.validate(&ints, "col").unwrap().status, "pass", "{name}");
+        }
+        let strs = make_str_df(&["a"]);
+        for name in ["str", "string", "String", "utf8"] {
+            let v = TypeValidator { dtype: name.to_string() };
+            assert_eq!(v.validate(&strs, "col").unwrap().status, "pass", "{name}");
+        }
+        let v = TypeValidator { dtype: "int32".to_string() };
+        assert_eq!(v.validate(&ints, "col").unwrap().status, "fail");
     }
 }
