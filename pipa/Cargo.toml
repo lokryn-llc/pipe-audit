@@ -4,11 +4,11 @@ version = "0.2.1"
 edition = "2021"
 authors = ["Daniel Wallace"]
 description = "Command-line interface for the pipa audit engine"
-repository = "https://github.com/lokryn-suite/pipe-audit-core-cli"
+repository = "https://github.com/lokryn-llc/pipe-audit-core-cli"
 readme = "README.md"
 license = "MIT"
 keywords = ["cli", "audit", "compliance", "data-quality"]
-homepage = "https://github.com/lokryn-suite/pipe-audit-core-cli"
+homepage = "https://github.com/lokryn-llc/pipe-audit-core-cli"
 
 
 [package.metadata.wix]
@@ -19,7 +19,7 @@ eula = false
 
 [dependencies]
 # Pull in the core engine from crates.io
-pipa = { package = "pipe-audit-core", version = "0.2.1" }
+pipa = { package = "pipe-audit-core", version = "0.2.1", path = "../pipa-core" }
 
 # CLI-specific dependencies
 clap = { version = "4.5.48", features = ["derive"] }

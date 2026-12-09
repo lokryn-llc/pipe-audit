@@ -37,7 +37,7 @@ If you want to embed the engine in your own Rust project, add the core library:
 
 ```toml
 [dependencies]
-pipe-audit-core = "0.1"
+pipe-audit-core = "0.2"
 ```
 
 ---
@@ -79,13 +79,28 @@ contracts after a failure and return a nonzero exit code if any contract failed.
 
 ## 📦 Library Usage
 
-```rust
-use pipe_audit_core::engine::run_contract_validation;
+The crate is published as `pipe-audit-core` and imported as `pipa_core`.
+Run it from a project created with `pipa init` (it reads `contracts/` and
+`profiles.toml` from the working directory):
 
-fn main() {
-    run_contract_validation("contracts/example.toml").unwrap();
+```rust
+use pipa_core::audit_logging::JsonlLogger;
+use pipa_core::contract::Executor;
+use pipa_core::run::run_contract_validation;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let logger = JsonlLogger::default();
+    let executor = Executor { user: "etl".into(), host: "worker-1".into() };
+    // Validates contracts/example.toml against its configured source.
+    let (outcome, _message) = run_contract_validation(&logger, "example", &executor, true).await?;
+    println!("passed={} fail_count={}", outcome.passed, outcome.fail_count);
+    Ok(())
 }
 ```
+
+`pipa logs verify --all` exits with code `1` if any sealed log was modified,
+deleted, or never sealed, so it can run as a scheduled or CI integrity check.
 
 ---
 

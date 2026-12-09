@@ -6,7 +6,7 @@
 //! This ensures logs are tamper-evident: once sealed, any modification
 //! or deletion will be detected by verification.
 use chrono::{NaiveDate, Utc};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::collections::HashMap;
 use std::fs;
 
@@ -52,17 +52,32 @@ impl VerificationSummary {
     }
 }
 
+/// Returns true for files that the ledger is responsible for sealing
+/// (`audit-YYYY-MM-DD.jsonl`). Other files in `logs/`, such as the encrypted
+/// ledger itself, are not audit logs and must not be reported as unsealed.
+fn is_audit_log(filename: &str) -> bool {
+    filename.starts_with("audit-") && filename.ends_with(".jsonl")
+}
+
 /// Verify all sealed logs in the encrypted ledger
 pub fn verify_all() -> VerificationSummary {
-    let logs_dir = PathBuf::from("logs");
+    let today = Utc::now().format("%Y-%m-%d").to_string();
+    verify_all_in(Path::new("logs"), &read_ledger_plaintext(), &today)
+}
+
+/// Verify every audit log in `logs_dir` against a decrypted ledger.
+///
+/// Today's log is still being appended to and is only sealed once the day
+/// rolls over, so it is skipped rather than reported as unsealed.
+pub fn verify_all_in(logs_dir: &Path, ledger_plaintext: &[u8], today: &str) -> VerificationSummary {
     let mut summary = VerificationSummary::new();
-    
+    let active_log = format!("audit-{}.jsonl", today);
+
     // 1. Read all sealed files from the ledger into a HashMap for quick lookups.
     // The map will store: filename -> stored_hash
     let mut sealed_files: HashMap<String, String> = HashMap::new();
-    let ledger_plaintext = read_ledger_plaintext();
     if !ledger_plaintext.is_empty() {
-        let ledger_str = String::from_utf8_lossy(&ledger_plaintext);
+        let ledger_str = String::from_utf8_lossy(ledger_plaintext);
         for line in ledger_str.lines() {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.len() < 3 {
@@ -101,7 +116,10 @@ pub fn verify_all() -> VerificationSummary {
         let path = entry.expect("bad dir entry").path();
         if path.is_file() {
             let filename = path.file_name().unwrap().to_string_lossy().to_string();
-            
+            if !is_audit_log(&filename) {
+                continue;
+            }
+
             // Check if this file was in our ledger map.
             if let Some(stored_hash) = sealed_files.get(&filename) {
                 // The file is sealed. Now, verify the hash.
@@ -125,6 +143,9 @@ pub fn verify_all() -> VerificationSummary {
                 }
                 // Remove the file from the map since we've processed it.
                 sealed_files.remove(&filename);
+            } else if filename == active_log {
+                // Today's log is still open; it gets sealed once the day rolls over.
+                continue;
             } else {
                 // The file exists on disk but was not in the ledger. It's unsealed.
                 summary.unsealed += 1;
@@ -241,4 +262,55 @@ pub fn verify_date(date: Option<&str>) -> VerificationSummary {
     }
 
     summary
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write(dir: &Path, name: &str, body: &str) -> String {
+        let p = dir.join(name);
+        fs::write(&p, body).unwrap();
+        compute_sha256(&p)
+    }
+
+    #[test]
+    fn sealed_logs_verify_and_non_audit_files_are_ignored() {
+        let dir = tempfile::tempdir().unwrap();
+        let h = write(dir.path(), "audit-2025-01-01.jsonl", "{\"a\":1}\n");
+        write(dir.path(), "hash_ledger.enc", "ciphertext");
+        write(dir.path(), "audit-2025-01-03.jsonl", "today, still open");
+        let ledger = format!("2025-01-02T00:00:00Z audit-2025-01-01.jsonl {h}\n");
+
+        let s = verify_all_in(dir.path(), ledger.as_bytes(), "2025-01-03");
+        assert_eq!(s.verified, 1);
+        assert_eq!(s.unsealed, 0, "ledger file and the active log must not count as unsealed");
+        assert_eq!(s.mismatched + s.missing + s.malformed, 0);
+    }
+
+    #[test]
+    fn detects_tampered_missing_unsealed_and_malformed() {
+        let dir = tempfile::tempdir().unwrap();
+        let h = write(dir.path(), "audit-2025-01-01.jsonl", "original\n");
+        write(dir.path(), "audit-2025-01-01.jsonl", "tampered\n");
+        write(dir.path(), "audit-2025-01-02.jsonl", "never sealed\n");
+        let ledger = format!(
+            "t audit-2025-01-01.jsonl {h}\nt audit-2024-12-31.jsonl deadbeef\nbroken-line\n"
+        );
+
+        let s = verify_all_in(dir.path(), ledger.as_bytes(), "2025-01-05");
+        assert_eq!(s.mismatched, 1);
+        assert_eq!(s.missing, 1);
+        assert_eq!(s.unsealed, 1);
+        assert_eq!(s.malformed, 1);
+        assert_eq!(s.verified, 0);
+    }
+
+    #[test]
+    fn missing_logs_dir_reports_every_sealed_file_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let gone = dir.path().join("nope");
+        let s = verify_all_in(&gone, b"t audit-2025-01-01.jsonl abc\n", "2025-01-05");
+        assert_eq!(s.missing, 1);
+    }
 }

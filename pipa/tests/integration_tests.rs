@@ -99,8 +99,11 @@ fn test_profile_test_requires_name() {
 
 #[test]
 fn test_logs_verify_accepts_date() {
+    // Run in an empty directory so the test never writes logs into the repo.
+    let temp_dir = TempDir::new().unwrap();
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("logs")
+    cmd.current_dir(&temp_dir)
+        .arg("logs")
         .arg("verify")
         .arg("--date")
         .arg("2025-01-15")
@@ -110,8 +113,11 @@ fn test_logs_verify_accepts_date() {
 
 #[test]
 fn test_logs_verify_accepts_all() {
+    // Run in an empty directory so the test never writes logs into the repo.
+    let temp_dir = TempDir::new().unwrap();
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("logs")
+    cmd.current_dir(&temp_dir)
+        .arg("logs")
         .arg("verify")
         .arg("--all")
         .assert()
@@ -297,4 +303,76 @@ fn test_short_verbose_flag_with_different_commands() {
         .arg("list")
         .assert()
         .success();
+}
+
+#[test]
+fn test_run_all_continues_past_malformed_contract() {
+    let temp_dir = TempDir::new().unwrap();
+    fs::create_dir(temp_dir.path().join("contracts")).unwrap();
+    fs::write(temp_dir.path().join("profiles.toml"), "").unwrap();
+    fs::write(temp_dir.path().join("valid.csv"), "id\n1\n2\n").unwrap();
+    fs::write(temp_dir.path().join("contracts/aaa_broken.toml"), "this is = = not toml").unwrap();
+    fs::write(
+        temp_dir.path().join("contracts/zzz_valid.toml"),
+        r#"[contract]
+name = "zzz_valid"
+version = "1.0"
+tags = []
+
+[source]
+type = "local"
+location = "valid.csv"
+
+[[columns]]
+name = "id"
+validation = [{ rule = "unique" }]
+"#,
+    )
+    .unwrap();
+
+    Command::cargo_bin("pipa")
+        .unwrap()
+        .current_dir(&temp_dir)
+        .args(["run", "--all"])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("zzz_valid"))
+        .stderr(predicate::str::contains("panicked").not());
+}
+
+#[test]
+fn test_logs_verify_all_passes_on_fresh_project() {
+    // Writing today's log and the encrypted ledger must not make a clean
+    // project fail verification.
+    let temp_dir = TempDir::new().unwrap();
+    Command::cargo_bin("pipa").unwrap().current_dir(&temp_dir).arg("init").assert().success();
+    for _ in 0..2 {
+        Command::cargo_bin("pipa")
+            .unwrap()
+            .current_dir(&temp_dir)
+            .args(["logs", "verify", "--all"])
+            .assert()
+            .success();
+    }
+}
+
+#[test]
+fn test_logs_verify_detects_tampering() {
+    let temp_dir = TempDir::new().unwrap();
+    Command::cargo_bin("pipa").unwrap().current_dir(&temp_dir).arg("init").assert().success();
+    let old_log = temp_dir.path().join("logs/audit-2000-01-01.jsonl");
+    fs::write(&old_log, "{\"event\":\"original\"}\n").unwrap();
+
+    // Any command that writes an audit event seals logs from earlier days.
+    Command::cargo_bin("pipa").unwrap().current_dir(&temp_dir).args(["contract", "list"]).assert().success();
+    Command::cargo_bin("pipa").unwrap().current_dir(&temp_dir).args(["logs", "verify", "--all"]).assert().success();
+
+    fs::write(&old_log, "{\"event\":\"edited\"}\n").unwrap();
+    Command::cargo_bin("pipa")
+        .unwrap()
+        .current_dir(&temp_dir)
+        .args(["logs", "verify", "--all"])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("mismatched"));
 }
