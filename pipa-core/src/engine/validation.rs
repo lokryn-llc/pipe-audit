@@ -178,7 +178,9 @@ pub fn validate_dataframe(
             let validator: Box<dyn Validator> = match contract_rule {
                 ContractType::NotNull => Box::new(NotNullValidator),
                 ContractType::Unique => Box::new(UniqueValidator),
-                ContractType::Boolean => Box::new(BooleanValidator),
+                ContractType::Boolean { values } => Box::new(BooleanValidator {
+                    values: values.clone(),
+                }),
                 ContractType::Range { min, max } => Box::new(RangeValidator {
                     min: *min,
                     max: *max,

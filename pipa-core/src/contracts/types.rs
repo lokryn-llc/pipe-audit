@@ -31,7 +31,12 @@ pub enum ContractType {
     NotInSet {
         values: Vec<String>,
     },
-    Boolean,
+    Boolean {
+        /// Accepted tokens (case-insensitive). Defaults to
+        /// true/false/1/0/t/f/yes/no/y/n.
+        #[serde(default)]
+        values: Option<Vec<String>>,
+    },
     Type {
         dtype: String,
     },

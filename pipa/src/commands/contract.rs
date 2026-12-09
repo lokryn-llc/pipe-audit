@@ -42,8 +42,24 @@ pub async fn list() {
 /// ```
 pub async fn validate(file: &str) {
     let logger = JsonlLogger::default();
-    let (_validation, message) = validate_contract(&logger, file);
-    println!("{}", message);
+    let name = contract_name_from_arg(file);
+    let (validation, message) = validate_contract(&logger, name);
+    if validation.valid {
+        println!("{}", message);
+    } else {
+        eprintln!(
+            "❌ Contract '{}' is invalid: {}",
+            name,
+            validation.error.as_deref().unwrap_or("unknown error")
+        );
+        std::process::exit(1);
+    }
+}
+
+/// Accept `name`, `name.toml` or `contracts/name.toml`; the engine wants the bare name.
+fn contract_name_from_arg(arg: &str) -> &str {
+    let base = arg.rsplit(['/', '\\']).next().unwrap_or(arg);
+    base.strip_suffix(".toml").unwrap_or(base)
 }
 
 /// Show details of a specific contract by name.
@@ -75,8 +91,17 @@ pub async fn show(name: &str) {
 
 #[cfg(test)]
 mod tests {
+    use super::contract_name_from_arg;
     use std::fs;
     use tempfile::TempDir;
+
+    #[test]
+    fn contract_name_from_arg_strips_dir_and_extension() {
+        assert_eq!(contract_name_from_arg("example"), "example");
+        assert_eq!(contract_name_from_arg("example.toml"), "example");
+        assert_eq!(contract_name_from_arg("contracts/example.toml"), "example");
+        assert_eq!(contract_name_from_arg(r"contracts\example.toml"), "example");
+    }
 
     #[test]
     fn test_contract_path_construction() {

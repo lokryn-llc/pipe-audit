@@ -1,6 +1,58 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Fixed
+- A Parquet source routed to `[destination]` or `[quarantine]` without a
+  `format` was written as CSV bytes into a `.parquet` file. Output now defaults
+  to the source format (csv or parquet).
+- A `[destination]` or `[quarantine]` without `location`, or a cloud sink
+  without `profile`, panicked. It is now logged as `movement_error`.
+- `movement_success` and `movement_quarantine` audit events now record
+  `location=… bytes=… sha256=…` of the file written, so the sealed log proves
+  where each file went and what was written.
+- `pipa logs verify` no longer launders tampering. Sealing used to run after
+  every logged event (verify included) and sealed whatever was on disk, so a
+  backdated log, or a rewritten log after deleting the ledger, verified clean
+  on the second run. Now a log dated on or before the newest sealed log is
+  never sealed late, and a missing ledger is never silently restarted.
+- A corrupted ledger, a wrong or missing key no longer panic (exit 101) on
+  every command. Verify reports the problem and exits 1; other commands warn
+  that sealing was skipped and keep working.
+- Ledger writes are atomic (temp file + rename). Concurrent `pipa` runs used
+  to crash reading a half-written ledger (15 of 16 parallel runs in testing).
+- `pipa logs verify --date` with an invalid date, or with an empty ledger,
+  passed. It now fails with a clear error or reports the log as unsealed.
+- `pipa contract validate` always printed ✅ and exited 0, even for missing or
+  unparsable contracts. It now accepts `name`, `name.toml` or a path, prints
+  the parse error and exits 1.
+- `date_format` failed every value for date-only formats like `%Y-%m-%d`.
+- `type` compared dtype names case-sensitively against Polars' debug name, so
+  `dtype = "int64"` failed on an Int64 column. Names are now case-insensitive
+  and accept the Python package's aliases (`str`, `bool`).
+- `pipa init` wrote an example contract that was invalid TOML and whose
+  `row_count` limit was below the sample data's size, so the first `pipa run
+  --all` failed.
+- `pipa run` printed "Check logs for details" for configuration errors that
+  were never logged; it now prints the reason. The completion message no
+  longer says ✅ for a failed run and is printed once.
+
+### Added
+- `boolean` takes an optional `values` list that replaces the default tokens
+  (true/false/1/0/t/f/yes/no/y/n, case-insensitive). Boolean-typed columns pass.
+  The Python package now shares these semantics, and `pattern` matches anywhere
+  in both engines (anchor with `^...$`).
+
+### Changed
+- `pipa init` starts an empty ledger. Projects created before this release
+  whose ledger was never written should run `pipa init` once, which starts the
+  ledger without touching existing files.
+- The ledger lives in the logger's log directory (`<logs_dir>/hash_ledger.enc`)
+  instead of always `logs/`.
+- `VerificationSummary` and `LogVerification` gained an `error` field.
+- `[contract] tags` and `[[columns]]` are optional, as they already were in the
+  Python package (a contract can carry only file-level rules).
+
 ## [0.2.1] - 2025-11-10
 ### Changed
 - Version bump for patch release
