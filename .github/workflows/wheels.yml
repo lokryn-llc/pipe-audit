@@ -37,7 +37,7 @@ jobs:
           # images leave out (x86_64 is AlmaLinux, aarch64 is a Debian cross image).
           before-script-linux: |
             if command -v dnf >/dev/null; then
-              dnf install -y perl-IPC-Cmd perl-FindBin perl-File-Compare perl-File-Copy perl-Time-Piece
+              dnf install -y perl perl-IPC-Cmd
             elif command -v apt-get >/dev/null; then
               apt-get update && apt-get install -y perl make
             fi
