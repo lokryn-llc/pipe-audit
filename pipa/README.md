@@ -21,7 +21,7 @@ The `pipe-audit` crate provides the `pipa` binary, a command-line tool that help
 
 The easiest way to install the `pipa` CLI is to download a pre-compiled installer for your operating system from our latest GitHub Release.
 
-**[➡️ Download the Latest Release from GitHub](https://github.com/lokryn-suite/pipe-audit-core-cli/releases/latest)**
+**[➡️ Download the Latest Release from GitHub](https://github.com/lokryn-llc/pipe-audit-core-cli/releases/latest)**
 
 * **Windows:** Download the `.msi` file and run the graphical installer.
 * **macOS:** Install via Homebrew (recommended) `brew install lokryn-suite/pipa/pipe-audit`

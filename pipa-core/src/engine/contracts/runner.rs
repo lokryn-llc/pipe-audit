@@ -50,7 +50,7 @@ pub async fn run_contract_validation<L: AuditLogger>(
     }
 
     // --- Load contract + profiles ---
-    let contracts = load_contract_for_file(StdPath::new(&contract_path));
+    let contracts = load_contract_for_file(StdPath::new(&contract_path))?;
     let profiles: Profiles = load_profiles()?;
 
     // --- Validate source config ---

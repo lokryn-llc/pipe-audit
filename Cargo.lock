@@ -1495,9 +1495,9 @@ dependencies = [
 
 [[package]]
 name = "ethnum"
-version = "1.5.2"
+version = "1.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca81e6b4777c89fd810c25a4be2b1bd93ea034fbe58e6a75216a34c6b82c539b"
+checksum = "40404c3f5f511ec4da6fe866ddf6a717c309fdbb69fbbad7b0f3edab8f2e835f"
 
 [[package]]
 name = "event-listener"
@@ -2820,7 +2820,7 @@ dependencies = [
  "dotenv",
  "glob",
  "hostname",
- "pipe-audit-core 0.2.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "pipe-audit-core",
  "predicates",
  "pretty_assertions",
  "tempfile",
@@ -2861,49 +2861,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
- "thiserror 1.0.69",
- "tokio",
- "toml",
- "tracing",
- "tracing-subscriber",
- "url",
- "urlencoding",
- "whoami",
-]
-
-[[package]]
-name = "pipe-audit-core"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5013c7be64cbe45c48a5df7a24d22922dd4e266b775235a72b9f820095f742e4"
-dependencies = [
- "aes-gcm",
- "anyhow",
- "async-trait",
- "aws-config",
- "aws-sdk-s3",
- "base64 0.22.1",
- "chrono",
- "clap",
- "csv",
- "dotenv",
- "fake",
- "futures",
- "glob",
- "hmac",
- "home",
- "hostname",
- "jsonwebtoken",
- "once_cell",
- "polars",
- "polars-io",
- "polars-ops",
- "rand 0.8.5",
- "regex",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
  "thiserror 1.0.69",
  "tokio",
  "toml",

@@ -33,6 +33,12 @@ pub async fn verify(date: Option<&str>, _all: bool) {
 
         println!("{} {} {}", symbol, file.filename, status_str);
     }
+
+    // Exit nonzero when anything is off, so `pipa logs verify` can gate CI
+    // and scheduled integrity checks.
+    if !verification.valid {
+        std::process::exit(1);
+    }
 }
 
 #[cfg(test)]

@@ -67,7 +67,27 @@ pub fn get_contract<L: AuditLogger>(logger: &L, name: &str) -> (ContractInfo, St
         );
     }
 
-    let contract = load_contract_for_file(Path::new(&contract_path));
+    let contract = match load_contract_for_file(Path::new(&contract_path)) {
+        Ok(c) => c,
+        Err(e) => {
+            let message = log_action(
+                logger,
+                "contract_retrieved",
+                Some(&format!("exists=true, error={}", e)),
+                Some(name),
+                None,
+                None,
+            );
+            return (
+                ContractInfo {
+                    name: name.to_string(),
+                    version: "".to_string(),
+                    exists: true,
+                },
+                message,
+            );
+        }
+    };
     let message = log_action(
         logger,
         "contract_retrieved",
@@ -110,7 +130,7 @@ pub fn validate_contract<L: AuditLogger>(logger: &L, name: &str) -> (ContractVal
         );
     }
 
-    match std::panic::catch_unwind(|| load_contract_for_file(Path::new(&contract_path))) {
+    match load_contract_for_file(Path::new(&contract_path)) {
         Ok(contract) => {
             let message = log_action(
                 logger,
@@ -128,7 +148,7 @@ pub fn validate_contract<L: AuditLogger>(logger: &L, name: &str) -> (ContractVal
                 message,
             )
         }
-        Err(_) => {
+        Err(e) => {
             let message = log_action(
                 logger,
                 "contract_validated",
@@ -140,7 +160,7 @@ pub fn validate_contract<L: AuditLogger>(logger: &L, name: &str) -> (ContractVal
             (
                 ContractValidation {
                     valid: false,
-                    error: Some("Contract failed to parse".to_string()),
+                    error: Some(format!("Contract failed to parse: {}", e)),
                 },
                 message,
             )

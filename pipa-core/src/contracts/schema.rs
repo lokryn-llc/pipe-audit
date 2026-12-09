@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use std::path::Path;
 
+use crate::logging::error::ValidationError;
+
 use super::{column::ColumnContracts, compound::CompoundUnique, file::FileContracts};
 
 /// High-level metadata about a contract.
@@ -78,19 +80,24 @@ pub struct SchemaContracts {
 ///
 /// - Derives the contract filename from the data file stem.
 /// - Reads `contracts/{stem}.toml`.
-/// - Panics if the file is missing or invalid.
+/// - Returns an error if the file is missing or is not a valid contract, so a
+///   single bad contract cannot abort a `run --all` batch.
 ///
 /// Example:
 /// ```ignore
 /// let schema = load_contract_for_file(Path::new("people.csv"));
 /// // loads "contracts/people.toml"
 /// ```
-pub fn load_contract_for_file(path: &Path) -> SchemaContracts {
-    let stem = path.file_stem().unwrap().to_str().unwrap();
+pub fn load_contract_for_file(path: &Path) -> Result<SchemaContracts, ValidationError> {
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| ValidationError::ContractParse(format!("invalid contract path: {}", path.display())))?;
     let contract_path = format!("contracts/{}.toml", stem);
 
     let toml_str = std::fs::read_to_string(&contract_path)
-        .unwrap_or_else(|_| panic!("Missing contract file: {}", contract_path));
+        .map_err(|e| ValidationError::ContractParse(format!("{}: {}", contract_path, e)))?;
 
-    toml::from_str(&toml_str).expect("Failed to parse contract TOML")
+    toml::from_str(&toml_str)
+        .map_err(|e| ValidationError::ContractParse(format!("{}: {}", contract_path, e)))
 }
