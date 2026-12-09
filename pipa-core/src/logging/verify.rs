@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 use std::collections::HashMap;
 use std::fs;
 
-use crate::logging::ledger::{audit_log_date, compute_sha256, parse_ledger, try_read_ledger_in};
+use crate::logging::ledger::{
+    VerifyOptions, audit_log_date, compute_sha256, parse_ledger, try_read_ledger_in,
+};
 
 /// Result of verifying a single log file
 pub struct FileVerification {
@@ -64,17 +66,17 @@ fn is_audit_log(filename: &str) -> bool {
 }
 
 /// Verify all sealed logs in the encrypted ledger
-pub fn verify_all() -> VerificationSummary {
+pub fn verify_all(opts: &VerifyOptions) -> VerificationSummary {
     let today = Utc::now().format("%Y-%m-%d").to_string();
-    verify_all_at(Path::new("logs"), &today)
+    verify_all_at(Path::new("logs"), &today, opts)
 }
 
 /// Verify every audit log in `logs_dir`, reading its ledger from disk.
 ///
 /// An unreadable ledger (corrupted, wrong key, key missing) is reported in
 /// `error`, and every log is then listed as unsealed.
-pub fn verify_all_at(logs_dir: &Path, today: &str) -> VerificationSummary {
-    match try_read_ledger_in(logs_dir) {
+pub fn verify_all_at(logs_dir: &Path, today: &str, opts: &VerifyOptions) -> VerificationSummary {
+    match try_read_ledger_in(logs_dir, opts) {
         Ok(ledger) => verify_all_in(logs_dir, &ledger.unwrap_or_default(), today),
         Err(e) => {
             let mut summary = verify_all_in(logs_dir, b"", today);
@@ -187,7 +189,7 @@ pub fn verify_all_in(logs_dir: &Path, ledger_plaintext: &[u8], today: &str) -> V
     summary
 }
 /// Verify logs for a specific date (YYYY-MM-DD). Defaults to yesterday if None.
-pub fn verify_date(date: Option<&str>) -> VerificationSummary {
+pub fn verify_date(date: Option<&str>, opts: &VerifyOptions) -> VerificationSummary {
     let target_date = match date {
         Some(d) => d.to_string(),
         None => (Utc::now().date_naive() - chrono::Duration::days(1))
@@ -195,7 +197,7 @@ pub fn verify_date(date: Option<&str>) -> VerificationSummary {
             .to_string(),
     };
     let logs_dir = Path::new("logs");
-    match try_read_ledger_in(logs_dir) {
+    match try_read_ledger_in(logs_dir, opts) {
         Ok(ledger) => verify_date_in(logs_dir, &ledger.unwrap_or_default(), &target_date),
         Err(e) => {
             let mut summary = verify_date_in(logs_dir, b"", &target_date);

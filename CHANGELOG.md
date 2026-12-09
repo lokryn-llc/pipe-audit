@@ -2,6 +2,22 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+### Changed
+- The sealing ledger uses Lokryn ledger format 1, shared with merkle-tree:
+  `logs/ledger.jsonl` (hash-chained records) and `logs/checkpoint`
+  (Ed25519-signed C2SP checkpoint over the RFC 9162 Merkle root). It replaces
+  the AES-GCM `hash_ledger.enc`; `pipa logs migrate` converts an old ledger.
+- The signing key comes from `PIPA_LEDGER_KEY`, else `config/ledger.skey`.
+  Verification needs only the public key (`PIPA_LEDGER_VKEY`,
+  `config/ledger.vkey` or `--vkey`).
+
+### Added
+- `PIPA_LEDGER_ANCHOR` / `pipa logs verify --anchor`: checkpoints are copied
+  to an anchor directory and verification checks the ledger still extends
+  the newest one, closing the rollback gap.
+- `pipa logs vkey` and `pipa logs migrate`.
+- `pipa_core::ledger`: record hashes, Merkle tree, inclusion and consistency
+  proofs, signed checkpoints. Reproduces merkle-tree's format 1 test vectors.
 ### Added
 - Contract spec v1 (`pipa-core/spec/v1/`): one rule table (`rules.json`)
   shared with the Python package, a JSON Schema (`pipa contract schema`), and

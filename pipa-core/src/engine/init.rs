@@ -1,5 +1,7 @@
 use crate::logging::init::init_logging;
-use crate::logging::ledger::{ensure_genesis_ledger, ensure_ledger_key_exists, ledger_path_in};
+use crate::logging::ledger::{
+    LedgerError, ensure_genesis_ledger, ensure_ledger_key_exists, ledger_path_in,
+};
 use std::error::Error;
 use std::fs;
 use std::path::Path;
@@ -50,8 +52,12 @@ pub fn init_project() -> Result<String, Box<dyn Error>> {
 
     let logs_dir = Path::new("logs");
     if !ledger_path_in(logs_dir).exists() {
-        ensure_genesis_ledger(logs_dir)?;
-        actions.push("Started audit log ledger");
+        match ensure_genesis_ledger(logs_dir) {
+            Ok(()) => actions.push("Started audit log ledger"),
+            // An existing format-0 ledger is kept; `pipa logs migrate` converts it.
+            Err(LedgerError::Legacy) => actions.push("Found a format-0 ledger; run `pipa logs migrate`"),
+            Err(e) => return Err(e.into()),
+        }
     }
 
     // --- Create Directories ---

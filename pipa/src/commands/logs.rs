@@ -1,5 +1,5 @@
 use pipa::audit_logging::JsonlLogger;
-use pipa::logs::{verify_logs, FileStatus};
+use pipa::logs::{migrate_ledger, verify_logs_with, FileStatus, VerifyOptions};
 
 /// Verify log integrity for a given date or for all logs.
 ///
@@ -13,10 +13,14 @@ use pipa::logs::{verify_logs, FileStatus};
 /// pipa logs verify --date YYYY-MM-DD
 /// pipa logs verify --all
 /// ```
-pub async fn verify(date: Option<&str>, _all: bool) {
+pub async fn verify(date: Option<&str>, _all: bool, vkeys: Vec<String>, anchor: Option<String>) {
     // Run verification via engine API
     let logger = JsonlLogger::default();
-    let (verification, message) = verify_logs(&logger, date);
+    let opts = VerifyOptions {
+        vkeys,
+        anchor: anchor.map(std::path::PathBuf::from),
+    };
+    let (verification, message) = verify_logs_with(&logger, date, &opts);
 
     // Print engine-provided summary message
     println!("{}", message);
@@ -41,6 +45,31 @@ pub async fn verify(date: Option<&str>, _all: bool) {
     // and scheduled integrity checks.
     if !verification.valid {
         std::process::exit(1);
+    }
+}
+
+/// Convert a format-0 ledger to format 1 (`pipa logs migrate`).
+pub fn migrate() {
+    let logger = JsonlLogger::default();
+    let (result, message) = migrate_ledger(&logger);
+    println!("{}", message);
+    match result {
+        Ok(n) => println!("✅ Migrated {n} sealed log(s) to ledger format 1"),
+        Err(e) => {
+            eprintln!("❌ {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// Print the ledger verifier key (`pipa logs vkey`).
+pub fn vkey() {
+    match pipa::ledger_keys::verifier_key() {
+        Ok(k) => println!("{k}"),
+        Err(e) => {
+            eprintln!("❌ {e}");
+            std::process::exit(1);
+        }
     }
 }
 
