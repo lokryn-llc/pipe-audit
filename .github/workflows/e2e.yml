@@ -1,0 +1,50 @@
+# Joint end-to-end test with merkle-tree (Lokryn ledger format 1): pipa and
+# the Python bindings seal and verify a real project, then merkle-tree's
+# Python implementation and Go's x/mod/sumdb verify what pipa wrote.
+name: E2E with merkle-tree
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # merkle-tree commit whose spec/vectors.json pipe-audit pins.
+  MERKLE_TREE_REF: d647ca8cf73301e206e4dec0b276e0707362b343
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: lokryn-llc/merkle-tree
+          ref: ${{ env.MERKLE_TREE_REF }}
+          path: .merkle-tree
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            python
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .merkle-tree/spec/interop/go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install merkle-tree and the pipe-audit bindings
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate
+          pip install maturin "./.merkle-tree[sign]"
+          cd python && maturin develop --locked
+      - name: Run
+        run: |
+          . .venv/bin/activate
+          PYTHON=python e2e/merkle-tree/run.sh .merkle-tree
