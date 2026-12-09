@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 - Contract spec v1 (`pipa-core/spec/v1/`): one rule table (`rules.json`)
   shared with the Python package, a JSON Schema (`pipa contract schema`), and
-  a shared conformance suite of 24 cases that both implementations run.
+  a shared conformance suite of 25 cases that both implementations run.
 - `[contract] spec = 1` declares the spec version. Omitted means 1; any other
   value is rejected.
 

@@ -50,7 +50,8 @@ column rules, then `compound_unique`. Each result has `column`, `rule`,
   `compound_unique`, …).
 - `column` is the column name, `file` for file rules and `compound` for
   `compound_unique`.
-- `result` is `pass` or `fail`.
+- `result` is `pass`, `fail` or `skipped`. `skipped` means the rule does
+  not apply to the column's type (for example `range` on a string column).
 
 Rule semantics that both implementations must share:
 
