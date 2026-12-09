@@ -124,3 +124,22 @@ pub mod ledger_keys {
             .map_err(|e| e.to_string())
     }
 }
+
+/// Validate data in memory against contract text, with no I/O, logging or
+/// routing. The building block for the Python bindings and for embedding.
+pub mod validate {
+    pub use crate::logging::schema::RuleResult;
+
+    /// Strictly parse `contract_toml`, load `data` with the driver for
+    /// `extension` (`csv` or `parquet`), and return one result per rule.
+    pub fn validate_bytes(
+        data: &[u8],
+        extension: &str,
+        contract_toml: &str,
+    ) -> Result<Vec<RuleResult>, String> {
+        let contracts = crate::contracts::schema::parse_contract_str(contract_toml)?;
+        let driver = crate::drivers::get_driver(extension).map_err(|e| e.to_string())?;
+        let df = driver.load(data).map_err(|e| e.to_string())?;
+        crate::engine::validation::validate_dataframe(&df, &contracts).map_err(|e| e.to_string())
+    }
+}
