@@ -47,6 +47,8 @@ fake = { version = "4.4", features = ["derive"] }
 
 # Encryption
 sha2 = "0.10.9"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+hex = "0.4"
 aes-gcm = "0.10"
 rand = "0.8"
 

@@ -136,7 +136,23 @@ pub enum LogsCommands {
         /// Verify all sealed logs.
         #[arg(long)]
         all: bool,
+
+        /// Trusted verifier key (vkey). Repeatable. Defaults to
+        /// PIPA_LEDGER_VKEY, then config/ledger.vkey.
+        #[arg(long = "vkey")]
+        vkeys: Vec<String>,
+
+        /// Directory of anchored checkpoints to check the ledger against.
+        /// Defaults to PIPA_LEDGER_ANCHOR.
+        #[arg(long)]
+        anchor: Option<String>,
     },
+
+    /// Convert a format-0 ledger (hash_ledger.enc) to format 1.
+    Migrate,
+
+    /// Print this project's ledger verifier key (vkey).
+    Vkey,
 }
 
 #[cfg(test)]
@@ -263,10 +279,11 @@ mod tests {
         match args.command {
             Some(Commands::Logs { logs_command }) => {
                 match logs_command {
-                    LogsCommands::Verify { date, all } => {
+                    LogsCommands::Verify { date, all, .. } => {
                         assert_eq!(date, Some("2025-01-15".to_string()));
                         assert!(!all);
                     }
+                    other => panic!("Expected Verify, got {other:?}"),
                 }
             }
             _ => panic!("Expected Logs command"),
@@ -280,10 +297,11 @@ mod tests {
         match args.command {
             Some(Commands::Logs { logs_command }) => {
                 match logs_command {
-                    LogsCommands::Verify { date, all } => {
+                    LogsCommands::Verify { date, all, .. } => {
                         assert_eq!(date, None);
                         assert!(all);
                     }
+                    other => panic!("Expected Verify, got {other:?}"),
                 }
             }
             _ => panic!("Expected Logs command"),

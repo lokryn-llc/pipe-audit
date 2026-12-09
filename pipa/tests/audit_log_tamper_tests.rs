@@ -70,11 +70,19 @@ impl Project {
     }
 
     fn ledger(&self) -> PathBuf {
-        self.path().join("logs/hash_ledger.enc")
+        self.path().join("logs/ledger.jsonl")
+    }
+
+    fn checkpoint(&self) -> PathBuf {
+        self.path().join("logs/checkpoint")
     }
 
     fn key(&self) -> PathBuf {
-        self.path().join("config/ledger.key")
+        self.path().join("config/ledger.skey")
+    }
+
+    fn vkey(&self) -> String {
+        fs::read_to_string(self.path().join("config/ledger.vkey")).unwrap().trim().to_string()
     }
 }
 
@@ -282,45 +290,78 @@ fn deleting_ledger_and_key_does_not_reset_trust() {
 }
 
 #[test]
-fn rolling_the_ledger_back_is_detected_until_the_next_seal() {
+fn rolling_the_ledger_back_without_an_anchor_is_caught_until_the_next_seal() {
     let p = Project::init();
     p.write_log(3, "{\"n\":3}\n");
     p.pipa(&["health"]).assert().success();
-    let old_ledger = fs::read(p.ledger()).unwrap();
+    let (old_ledger, old_cp) = (fs::read(p.ledger()).unwrap(), fs::read(p.checkpoint()).unwrap());
 
     p.write_log(2, "{\"n\":2}\n");
     p.pipa(&["health"]).assert().success();
     p.verify().assert().success();
 
-    // Restore the older ledger, which never sealed day 2.
+    // Restore the older, validly signed ledger and checkpoint.
     fs::write(p.ledger(), old_ledger).unwrap();
+    fs::write(p.checkpoint(), old_cp).unwrap();
     assert_fails_with(&mut p.verify(), &format!("{} unsealed", Project::log_name(2)));
 
-    // Known gap: day 2 is newer than anything in the rolled-back ledger, so
-    // the next command seals it again, as it would seal a day that simply had
-    // not rolled over yet. Closing this needs the ledger head anchored outside
-    // the machine (see the roadmap). This assertion documents current behavior.
+    // Without an anchor, the next command seals day 2 again, as it would seal
+    // a day that had not rolled over yet. The anchor test below closes this.
     p.pipa(&["health"]).assert().success();
     p.verify().assert().success();
 }
 
 #[test]
+fn anchor_catches_a_rolled_back_ledger_and_blocks_resealing() {
+    let anchor = TempDir::new().unwrap();
+    let a = anchor.path().to_str().unwrap();
+    let p = Project::init();
+    let with_anchor = |args: &[&str]| {
+        let mut c = p.pipa(args);
+        c.env("PIPA_LEDGER_ANCHOR", a);
+        c
+    };
+    p.write_log(3, "{\"n\":3}\n");
+    with_anchor(&["health"]).assert().success();
+    let (old_ledger, old_cp) = (fs::read(p.ledger()).unwrap(), fs::read(p.checkpoint()).unwrap());
+    p.write_log(2, "{\"n\":2}\n");
+    with_anchor(&["health"]).assert().success();
+    with_anchor(&["logs", "verify", "--all"]).assert().success();
+
+    fs::write(p.ledger(), old_ledger).unwrap();
+    fs::write(p.checkpoint(), old_cp).unwrap();
+    assert_fails_with(&mut with_anchor(&["logs", "verify", "--all"]), "rolled back");
+    // The anchor also stops the next command from resealing over the rollback.
+    with_anchor(&["health"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("not sealed"));
+    assert_fails_with(&mut with_anchor(&["logs", "verify", "--all"]), "rolled back");
+    // --anchor works without the environment variable too.
+    assert_fails_with(&mut p.pipa(&["logs", "verify", "--all", "--anchor", a]), "rolled back");
+}
+
+#[test]
 fn corrupted_ledger_fails_cleanly_without_panicking() {
-    let cases: [(&str, Vec<u8>); 4] = [
-        ("random bytes", b"garbage-bytes-that-will-not-decrypt".to_vec()),
-        ("shorter than nonce", b"short".to_vec()),
-        ("empty file", Vec::new()),
-        ("one flipped bit", Vec::new()), // filled in below
+    let cases: [(&str, Option<&[u8]>, &str); 4] = [
+        ("random bytes", Some(b"garbage-bytes-that-are-not-json"), "not a ledger record"),
+        ("empty file", Some(b""), "rolled back"),
+        ("one changed byte", None, "hash chain"),
+        ("dropped last record", None, "rolled back"),
     ];
-    for (what, bytes) in cases {
+    for (what, bytes, needle) in cases {
         let p = Project::sealed();
-        let bytes = if what == "one flipped bit" {
-            let mut b = fs::read(p.ledger()).unwrap();
-            let last = b.len() - 1;
-            b[last] ^= 0x01;
-            b
-        } else {
-            bytes
+        let bytes = match (what, bytes) {
+            (_, Some(b)) => b.to_vec(),
+            ("one changed byte", None) => fs::read_to_string(p.ledger())
+                .unwrap()
+                .replacen("\"sha256\":\"", "\"sha256\":\"0", 1)
+                .into_bytes(),
+            _ => {
+                let text = fs::read_to_string(p.ledger()).unwrap();
+                let lines: Vec<&str> = text.lines().collect();
+                (lines[..lines.len() - 1].join("\n") + "\n").into_bytes()
+            }
         };
         fs::write(p.ledger(), bytes).unwrap();
 
@@ -328,7 +369,7 @@ fn corrupted_ledger_fails_cleanly_without_panicking() {
         let code = out.get_output().status.code();
         assert_eq!(code, Some(1), "{what}: expected clean failure, got {code:?}");
         let stderr = String::from_utf8_lossy(&out.get_output().stderr).to_string();
-        assert!(stderr.contains("ledger is unreadable"), "{what}: {stderr}");
+        assert!(stderr.contains(needle), "{what}: {stderr}");
 
         // Other commands keep working; they warn that sealing was skipped.
         p.pipa(&["health"])
@@ -339,26 +380,100 @@ fn corrupted_ledger_fails_cleanly_without_panicking() {
 }
 
 #[test]
-fn replaced_key_fails_cleanly() {
+fn ledger_rewritten_with_another_key_is_not_trusted() {
     let p = Project::sealed();
-    fs::write(p.key(), [7u8; 32]).unwrap();
-    assert_fails_with(&mut p.verify(), "ledger is unreadable");
+    let original_vkey = p.vkey();
+
+    // An attacker with disk access rebuilds the whole project with their own
+    // key: rewritten day-2 log, fresh ledger, fresh skey and vkey. Everything
+    // on disk is self-consistent.
+    let forged = Project::init();
+    for days_ago in [3, 2, 1] {
+        let body = fs::read_to_string(p.log_path(days_ago)).unwrap();
+        let body = if days_ago == 2 { "{\"event\":\"rewritten history\"}\n".to_string() } else { body };
+        forged.write_log(days_ago, &body);
+    }
+    forged.pipa(&["health"]).assert().success();
+    for rel in ["logs", "config"] {
+        fs::remove_dir_all(p.path().join(rel)).unwrap();
+        copy_dir(&forged.path().join(rel), &p.path().join(rel));
+    }
+    p.verify().assert().success();
+
+    // A verifier holding the original vkey out of band is not fooled.
+    assert_fails_with(&mut p.pipa(&["logs", "verify", "--all", "--vkey", &original_vkey]), "not trusted");
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for e in fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let dest = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_dir(&e.path(), &dest);
+        } else {
+            fs::copy(e.path(), dest).unwrap();
+        }
+    }
 }
 
 #[test]
-fn wrong_length_key_fails_cleanly() {
+fn tampered_checkpoint_is_not_trusted() {
     let p = Project::sealed();
-    fs::write(p.key(), [7u8; 16]).unwrap();
-    assert_fails_with(&mut p.verify(), "32 bytes");
+    let note = fs::read_to_string(p.checkpoint()).unwrap();
+    fs::write(p.checkpoint(), note.replacen("\n3\n", "\n4\n", 1)).unwrap();
+    assert_fails_with(&mut p.verify(), "not trusted");
 }
 
 #[test]
-fn missing_key_fails_cleanly_and_does_not_brick_the_cli() {
+fn verify_needs_only_the_public_key() {
     let p = Project::sealed();
     fs::remove_file(p.key()).unwrap();
-    assert_fails_with(&mut p.verify(), "ledger key not found");
+    p.verify().assert().success();
+    // Without the signing key nothing new is sealed, and commands still work.
+    p.write_log(0, "{}\n");
     let out = p.pipa(&["health"]).assert().success();
     assert_ne!(out.get_output().status.code(), Some(PANIC_EXIT));
+}
+
+#[test]
+fn a_replaced_signing_key_cannot_extend_the_ledger() {
+    let p = Project::init();
+    p.write_log(3, "{\"n\":3}\n");
+    p.pipa(&["health"]).assert().success();
+    fs::write(
+        p.key(),
+        "PRIVATE+KEY+lokryn.com/pipe-audit/other+7f4a9d1e+AQcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH\n",
+    )
+    .unwrap();
+    p.write_log(2, "{\"n\":2}\n");
+    p.pipa(&["health"]).assert().success().stderr(predicate::str::contains("not sealed"));
+    assert_fails_with(&mut p.verify(), &format!("{} unsealed", Project::log_name(2)));
+}
+
+#[test]
+fn malformed_signing_key_fails_cleanly() {
+    let p = Project::sealed();
+    fs::write(p.key(), "not a key").unwrap();
+    p.write_log(0, "{}\n");
+    p.pipa(&["health"]).assert().success().stderr(predicate::str::contains("ledger key is invalid"));
+    p.verify().assert().success();
+}
+
+#[test]
+fn signing_key_from_the_environment_is_used() {
+    let p = Project::init();
+    let skey = fs::read_to_string(p.key()).unwrap();
+    fs::remove_file(p.key()).unwrap();
+    p.write_log(2, "{\"n\":2}\n");
+    p.pipa(&["health"]).env("PIPA_LEDGER_KEY", skey.trim()).assert().success();
+    p.verify().assert().success().stdout(predicate::str::contains("verified"));
+}
+
+#[test]
+fn vkey_command_prints_the_verifier_key() {
+    let p = Project::init();
+    p.pipa(&["logs", "vkey"]).assert().success().stdout(predicate::str::contains(p.vkey()));
 }
 
 // ---------------------------------------------------------------------------

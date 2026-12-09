@@ -8,6 +8,12 @@ All notable changes to this project will be documented in this file.
   a shared conformance suite of 25 cases that both implementations run.
 - `[contract] spec = 1` declares the spec version. Omitted means 1; any other
   value is rejected.
+- `PIPA_LEDGER_ANCHOR` / `pipa logs verify --anchor`: checkpoints are copied
+  to an anchor directory and verification checks the ledger still extends
+  the newest one, closing the rollback gap.
+- `pipa logs vkey` and `pipa logs migrate`.
+- `pipa_core::ledger`: record hashes, Merkle tree, inclusion and consistency
+  proofs, signed checkpoints. Reproduces merkle-tree's format 1 test vectors.
 
 ### Changed
 - Contracts are checked strictly. Unknown sections, keys, rules and rule
@@ -20,9 +26,17 @@ All notable changes to this project will be documented in this file.
 - A rule on a column that is not in the data now fails with
   ``column `x` not found`` instead of aborting the whole run.
 - `exists` now reports `pass` instead of being dropped.
+- The sealing ledger uses Lokryn ledger format 1, shared with merkle-tree:
+  `logs/ledger.jsonl` (hash-chained records) and `logs/checkpoint`
+  (Ed25519-signed C2SP checkpoint over the RFC 9162 Merkle root). It replaces
+  the AES-GCM `hash_ledger.enc`; `pipa logs migrate` converts an old ledger.
+- The signing key comes from `PIPA_LEDGER_KEY`, else `config/ledger.skey`.
+  Verification needs only the public key (`PIPA_LEDGER_VKEY`,
+  `config/ledger.vkey` or `--vkey`).
 
 ### Removed
 - `min_between` and `max_between`, which parsed but never ran.
+
 
 ### Fixed
 - A Parquet source routed to `[destination]` or `[quarantine]` without a
