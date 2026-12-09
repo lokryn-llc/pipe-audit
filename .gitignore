@@ -15,6 +15,9 @@ data/
 *.json
 *.parquet
 *.avro
+# ...except the spec files and test vectors that ship with the crate
+!pipa-core/spec/**/*.json
+!pipa-core/spec/**/*.csv
 
 # Credentials / configs
 .env
