@@ -9,7 +9,7 @@ pub struct MaxLengthValidator {
 
 impl Validator for MaxLengthValidator {
     fn name(&self) -> &'static str {
-        "MaxLength"
+        "max_length"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

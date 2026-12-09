@@ -5,7 +5,7 @@ pub struct NotNullValidator;
 
 impl Validator for NotNullValidator {
     fn name(&self) -> &'static str {
-        "NotNull"
+        "not_null"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

@@ -9,7 +9,7 @@ pub struct CompletenessValidator {
 
 impl Validator for CompletenessValidator {
     fn name(&self) -> &'static str {
-        "Completeness"
+        "completeness"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

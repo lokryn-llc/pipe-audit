@@ -13,6 +13,10 @@ use super::{column::ColumnContracts, compound::CompoundUnique, file::FileContrac
 pub struct Contract {
     pub name: String,
     pub version: String,
+    /// Contract spec version. Omitted means 1.
+    #[allow(dead_code)]
+    #[serde(default)]
+    pub spec: Option<i64>,
     #[allow(dead_code)]
     #[serde(default)]
     pub tags: Vec<String>,
@@ -91,15 +95,33 @@ pub struct SchemaContracts {
 /// // loads "contracts/people.toml"
 /// ```
 pub fn load_contract_for_file(path: &Path) -> Result<SchemaContracts, ValidationError> {
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .ok_or_else(|| ValidationError::ContractParse(format!("invalid contract path: {}", path.display())))?;
+    let stem = path.file_stem().and_then(|s| s.to_str()).ok_or_else(|| {
+        ValidationError::ContractParse(format!("invalid contract path: {}", path.display()))
+    })?;
     let contract_path = format!("contracts/{}.toml", stem);
 
     let toml_str = std::fs::read_to_string(&contract_path)
         .map_err(|e| ValidationError::ContractParse(format!("{}: {}", contract_path, e)))?;
 
-    toml::from_str(&toml_str)
+    parse_contract_str(&toml_str)
         .map_err(|e| ValidationError::ContractParse(format!("{}: {}", contract_path, e)))
+}
+
+/// Parse and strictly check a contract from TOML text.
+///
+/// The document is first checked against spec v1 (unknown keys, unknown
+/// rules, misplaced rules, wrong types, bad values). Every problem is
+/// reported at once, one per line, before typed deserialization runs.
+pub fn parse_contract_str(toml_str: &str) -> Result<SchemaContracts, String> {
+    let doc: toml::Value = toml::from_str(toml_str).map_err(|e| e.to_string())?;
+    let problems = super::spec::check(&doc);
+    if !problems.is_empty() {
+        let lines: Vec<String> = problems.iter().map(|p| p.to_string()).collect();
+        return Err(format!(
+            "{} problem(s) in contract:\n  {}",
+            problems.len(),
+            lines.join("\n  ")
+        ));
+    }
+    doc.try_into().map_err(|e: toml::de::Error| e.to_string())
 }

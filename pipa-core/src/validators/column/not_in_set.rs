@@ -10,7 +10,7 @@ pub struct NotInSetValidator {
 
 impl Validator for NotInSetValidator {
     fn name(&self) -> &'static str {
-        "NotInSet"
+        "not_in_set"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {

@@ -39,6 +39,7 @@ async fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
             ContractCommands::List => commands::contract::list().await,
             ContractCommands::Validate { file } => commands::contract::validate(&file).await,
             ContractCommands::Show { name } => commands::contract::show(&name).await,
+            ContractCommands::Schema => commands::contract::schema(),
         },
         Some(Commands::Profile { profile_command }) => match profile_command {
             ProfileCommands::List => commands::profile::list().await,

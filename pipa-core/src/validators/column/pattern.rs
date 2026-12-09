@@ -10,7 +10,7 @@ pub struct PatternValidator {
 
 impl Validator for PatternValidator {
     fn name(&self) -> &'static str {
-        "Pattern"
+        "pattern"
     }
 
     fn validate(&self, df: &DataFrame, column_name: &str) -> ValidationResult<ValidationReport> {
