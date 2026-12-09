@@ -29,6 +29,12 @@ All notable changes to this project will be documented in this file.
   were never logged; it now prints the reason. The completion message no
   longer says ✅ for a failed run and is printed once.
 
+### Added
+- `boolean` takes an optional `values` list that replaces the default tokens
+  (true/false/1/0/t/f/yes/no/y/n, case-insensitive). Boolean-typed columns pass.
+  The Python package now shares these semantics, and `pattern` matches anywhere
+  in both engines (anchor with `^...$`).
+
 ### Changed
 - `pipa init` starts an empty ledger. Projects created before this release
   whose ledger was never written should run `pipa init` once, which starts the

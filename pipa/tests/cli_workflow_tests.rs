@@ -202,3 +202,36 @@ fn run_never_prints_completion_twice() {
     let stdout = String::from_utf8_lossy(&out.get_output().stdout).to_string();
     assert_eq!(stdout.matches("Validation passed").count(), 1, "{stdout}");
 }
+
+#[test]
+fn boolean_and_pattern_rules_match_the_python_package() {
+    // Shared semantics: `pattern` matches anywhere (anchor with ^...$),
+    // `boolean` accepts true/false/1/0/t/f/yes/no/y/n in any case, or `values`.
+    let dir = project();
+    fs::write(dir.path().join("data/flags.csv"), "code,flag,ja\nxabc,Yes,Ja\nabc,n,nein\n").unwrap();
+    write_contract(
+        &dir,
+        "flags",
+        r#"[contract]
+name = "flags"
+version = "1"
+
+[[columns]]
+name = "code"
+validation = [{ rule = "pattern", pattern = "abc" }]
+
+[[columns]]
+name = "flag"
+validation = [{ rule = "boolean" }]
+
+[[columns]]
+name = "ja"
+validation = [{ rule = "boolean", values = ["ja", "nein"] }]
+
+[source]
+type = "local"
+location = "data/flags.csv"
+"#,
+    );
+    pipa(&dir, &["run", "flags"]).assert().success();
+}
