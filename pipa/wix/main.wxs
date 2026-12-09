@@ -69,7 +69,7 @@
 
         <Package Id='*'
             Keywords='Installer'
-            Description='Command-line interface for the pipa audit engine'
+            Description='Validate data against TOML contracts, route it, and verify the audit log'
             Manufacturer='Daniel Wallace'
             InstallerVersion='450'
             Languages='1033'
