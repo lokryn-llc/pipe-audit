@@ -72,7 +72,12 @@ pub struct Checkpoint {
 impl Checkpoint {
     /// The three-line note text, ending in a newline.
     pub fn text(&self) -> String {
-        format!("{}\n{}\n{}\n", self.origin, self.size, B64.encode(self.root))
+        format!(
+            "{}\n{}\n{}\n",
+            self.origin,
+            self.size,
+            B64.encode(self.root)
+        )
     }
 
     /// Parse checkpoint note text. Extension lines are rejected.
@@ -94,10 +99,18 @@ impl Checkpoint {
         {
             return err(format!("invalid size: {size:?}"));
         }
-        let size: u64 = size.parse().map_err(|_| NoteError(format!("invalid size: {size:?}")))?;
+        let size: u64 = size
+            .parse()
+            .map_err(|_| NoteError(format!("invalid size: {size:?}")))?;
         let raw = b64decode(root)?;
-        let root: Hash = raw.try_into().map_err(|_| NoteError("root is not 32 bytes".into()))?;
-        Ok(Checkpoint { origin: origin.to_string(), size, root })
+        let root: Hash = raw
+            .try_into()
+            .map_err(|_| NoteError("root is not 32 bytes".into()))?;
+        Ok(Checkpoint {
+            origin: origin.to_string(),
+            size,
+            root,
+        })
     }
 }
 
@@ -119,7 +132,11 @@ impl Signer {
         check_key_name(name)?;
         let key = SigningKey::from_bytes(seed);
         let key_id = key_id(name, key.verifying_key().as_bytes());
-        Ok(Signer { name: name.to_string(), key, key_id })
+        Ok(Signer {
+            name: name.to_string(),
+            key,
+            key_id,
+        })
     }
 
     /// A new random key.
@@ -154,14 +171,24 @@ impl Signer {
     pub fn signer_key(&self) -> String {
         let mut raw = vec![ED25519];
         raw.extend_from_slice(self.key.as_bytes());
-        format!("PRIVATE+KEY+{}+{}+{}", self.name, hex::encode(self.key_id), B64.encode(raw))
+        format!(
+            "PRIVATE+KEY+{}+{}+{}",
+            self.name,
+            hex::encode(self.key_id),
+            B64.encode(raw)
+        )
     }
 
     /// The vkey string verifiers configure.
     pub fn verifier_key(&self) -> String {
         let mut raw = vec![ED25519];
         raw.extend_from_slice(self.key.verifying_key().as_bytes());
-        format!("{}+{}+{}", self.name, hex::encode(self.key_id), B64.encode(raw))
+        format!(
+            "{}+{}+{}",
+            self.name,
+            hex::encode(self.key_id),
+            B64.encode(raw)
+        )
     }
 
     /// Sign a checkpoint as a C2SP signed note.
@@ -204,7 +231,11 @@ impl Verifier {
         }
         let key = VerifyingKey::from_bytes(&public)
             .map_err(|_| NoteError("invalid Ed25519 public key".into()))?;
-        Ok(Verifier { name: name.to_string(), key_id: id, key })
+        Ok(Verifier {
+            name: name.to_string(),
+            key_id: id,
+            key,
+        })
     }
 }
 
@@ -243,7 +274,10 @@ pub fn open_note(note: &str, verifiers: &[Verifier]) -> Result<String, NoteError
         if raw.len() < 5 {
             return err("signature too short");
         }
-        let Some(v) = verifiers.iter().find(|v| v.name == name && v.key_id[..] == raw[..4]) else {
+        let Some(v) = verifiers
+            .iter()
+            .find(|v| v.name == name && v.key_id[..] == raw[..4])
+        else {
             continue;
         };
         let ok = Signature::from_slice(&raw[4..])
@@ -292,7 +326,11 @@ mod tests {
         let s = vector_signer(&v);
         let leaves = v.leaves();
         for c in &v.checkpoints {
-            let cp = Checkpoint { origin: v.signer.origin.clone(), size: c.size, root: h(&c.root) };
+            let cp = Checkpoint {
+                origin: v.signer.origin.clone(),
+                size: c.size,
+                root: h(&c.root),
+            };
             assert_eq!(cp.root, root(&leaves[..c.size as usize]));
             assert_eq!(s.sign(&cp), c.note, "size {}", c.size);
         }
@@ -320,7 +358,12 @@ mod tests {
 
         let other = Signer::generate("lokryn.com/other").unwrap();
         let ok = Verifier::from_vkey(&other.verifier_key()).unwrap();
-        assert!(open_checkpoint(note, &[ok]).unwrap_err().0.contains("no signature"));
+        assert!(
+            open_checkpoint(note, &[ok])
+                .unwrap_err()
+                .0
+                .contains("no signature")
+        );
 
         let text = open_note(note, &[vk.clone()]).unwrap();
         assert!(Checkpoint::parse(&format!("{text}extra\n")).is_err());

@@ -47,9 +47,11 @@ async fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         Some(Commands::Health) => commands::health::run().await,
 
         Some(Commands::Logs { logs_command }) => match logs_command {
-            LogsCommands::Verify { date, all } => {
-                commands::logs::verify(date.as_deref(), all).await;
+            LogsCommands::Verify { date, all, vkeys, anchor } => {
+                commands::logs::verify(date.as_deref(), all, vkeys, anchor).await;
             }
+            LogsCommands::Migrate => commands::logs::migrate(),
+            LogsCommands::Vkey => commands::logs::vkey(),
         },
         Some(Commands::Init) => commands::init::init_project(),
         None => {

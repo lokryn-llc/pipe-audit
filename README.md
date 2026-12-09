@@ -22,9 +22,10 @@ and records every step in a sealed audit log. Use it as a **standalone CLI**
   routed (rows are not split) and the source is left in place.
 - **An audit trail you can verify.** Every run, rule result and file write is
   logged as JSON with who ran it and where. Each routed file is recorded with
-  its location, size and SHA-256. Daily logs are sealed into an encrypted hash
-  ledger, and `pipa logs verify` reports any sealed log that was edited,
-  deleted, renamed or injected.
+  its location, size and SHA-256. Daily logs are sealed into a hash-chained
+  ledger with Ed25519-signed checkpoints, and `pipa logs verify` reports any
+  sealed log that was edited, deleted, renamed or injected, and any ledger
+  that was rolled back or rewritten.
 - **One binary.** Installers for Windows, macOS and Linux, or embed the
   `pipe-audit-core` library in your own Rust code.
 
@@ -117,11 +118,32 @@ before the extension in quarantine).
 
 ### What the audit trail proves today
 
-Sealing is tamper-evident on a single host: edits to a sealed log are
-detected. It does not yet detect the ledger being rolled back to an older
-copy, and the ledger key sits beside the logs, so someone with full write
-access to the host can rewrite history. Hash-chained, signed checkpoints and
-anchoring outside the host are on the roadmap.
+Once a day is over, its log's SHA-256 is appended to `logs/ledger.jsonl`.
+Records are hash-chained, and the Merkle root over all of them is signed as a
+[C2SP checkpoint](https://c2sp.org/tlog-checkpoint) in `logs/checkpoint`
+(Lokryn ledger format 1, shared with
+[merkle-tree](https://github.com/lokryn-llc/merkle-tree)).
+
+| Setting | Default | What it is |
+|---|---|---|
+| `PIPA_LEDGER_KEY` | `config/ledger.skey` | Ed25519 signing key (`PRIVATE+KEY+…`). Keep it off the log host in production. |
+| `PIPA_LEDGER_VKEY` | `config/ledger.vkey` | Trusted verifier key(s), comma-separated. `pipa logs vkey` prints yours. |
+| `PIPA_LEDGER_ANCHOR` | none | Directory that receives every checkpoint as `<size>.note`, never overwritten. Point it at storage the host cannot rewrite, such as an S3 Object Lock mount. |
+
+What each setup catches:
+
+- **Default:** edits, deletions, renames and injected logs, and edits to the
+  ledger itself. Someone with write access to the whole host, keys included,
+  can still rebuild everything.
+- **Verifier key kept elsewhere** (`pipa logs verify --vkey <vkey>`): a
+  ledger rebuilt with a different key.
+- **Anchor** (`PIPA_LEDGER_ANCHOR` or `pipa logs verify --anchor <dir>`): a
+  ledger rolled back to an older, validly signed copy, or history rewritten
+  even by someone holding the signing key. Sealing also refuses to continue
+  over a rolled-back ledger.
+
+Upgrading from 0.2: `pipa logs migrate` converts `logs/hash_ledger.enc` into
+the new ledger, keeping each log's original seal time and hash.
 
 ---
 
@@ -171,8 +193,7 @@ See [LICENSE](LICENSE) for the full text. The Windows installer template retains
 ---
 
 ## 🔮 Roadmap
-- Hash-chained ledger with signed checkpoints, anchored outside the host
-  (for example S3 Object Lock), and verification from that anchor
+- Signing with a cloud KMS key, and anchoring straight to S3 Object Lock
 - Richer docs with end-to-end examples
 - More connectors (databases, streaming sources)  
 

@@ -207,7 +207,10 @@ mod tests {
     fn roots_match_vectors() {
         let v = Vectors::load();
         let leaves = v.leaves();
-        assert_eq!(root(&[]), h("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
+        assert_eq!(
+            root(&[]),
+            h("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        );
         for (size, want) in &v.roots {
             let n: usize = size.parse().unwrap();
             assert_eq!(root(&leaves[..n]), h(want), "size {n}");
@@ -223,12 +226,24 @@ mod tests {
             let want: Vec<Hash> = c.path.iter().map(|x| h(x)).collect();
             assert_eq!(inclusion_proof(c.index, d).unwrap(), want);
             let r = root(d);
-            assert!(verify_inclusion(c.index as u64, c.tree_size as u64, &d[c.index], &want, &r));
+            assert!(verify_inclusion(
+                c.index as u64,
+                c.tree_size as u64,
+                &d[c.index],
+                &want,
+                &r
+            ));
             // a tampered path fails
             if let Some(first) = want.first() {
                 let mut bad = want.clone();
                 bad[0] = node(first, first);
-                assert!(!verify_inclusion(c.index as u64, c.tree_size as u64, &d[c.index], &bad, &r));
+                assert!(!verify_inclusion(
+                    c.index as u64,
+                    c.tree_size as u64,
+                    &d[c.index],
+                    &bad,
+                    &r
+                ));
             }
         }
     }
@@ -242,9 +257,21 @@ mod tests {
             let d = &leaves[..c.new_size];
             assert_eq!(consistency_proof(c.old_size, d).unwrap(), want);
             let (o, n) = (root(&leaves[..c.old_size]), root(d));
-            assert!(verify_consistency(c.old_size as u64, c.new_size as u64, &o, &n, &want));
+            assert!(verify_consistency(
+                c.old_size as u64,
+                c.new_size as u64,
+                &o,
+                &n,
+                &want
+            ));
             if c.old_size != c.new_size {
-                assert!(!verify_consistency(c.old_size as u64, c.new_size as u64, &n, &o, &want));
+                assert!(!verify_consistency(
+                    c.old_size as u64,
+                    c.new_size as u64,
+                    &n,
+                    &o,
+                    &want
+                ));
             }
         }
     }
@@ -257,7 +284,10 @@ mod tests {
             let r = root(d);
             for i in 0..n {
                 let p = inclusion_proof(i, d).unwrap();
-                assert!(verify_inclusion(i as u64, n as u64, &d[i], &p, &r), "incl {i}/{n}");
+                assert!(
+                    verify_inclusion(i as u64, n as u64, &d[i], &p, &r),
+                    "incl {i}/{n}"
+                );
             }
             for m in 0..=n {
                 let p = consistency_proof(m, d).unwrap();

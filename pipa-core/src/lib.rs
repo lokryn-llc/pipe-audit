@@ -15,7 +15,9 @@ mod connectors;
 mod contracts;
 mod drivers;
 mod engine;
-mod ledger;
+/// Lokryn ledger format 1: record hashes, RFC 9162 tree and proofs, and
+/// C2SP signed checkpoints. Shared with the `merkle-tree` package.
+pub mod ledger;
 mod logging;
 mod movement;
 mod profiles;
@@ -65,7 +67,8 @@ pub mod run {
 /// Surfaces log verification and integrity checking.
 /// Includes cryptographic verification of log chains.
 pub mod logs {
-    pub use crate::engine::logs::{LogVerification, verify_logs};
+    pub use crate::engine::logs::{LogVerification, migrate_ledger, verify_logs, verify_logs_with};
+    pub use crate::logging::ledger::VerifyOptions;
     pub use crate::logging::verify::FileStatus;
 }
 
@@ -92,4 +95,14 @@ pub mod init {
 pub mod audit_logging {
     pub use crate::logging::{AuditLogger, JsonlLogger, NoOpLogger};
     pub use crate::logging::schema::{AuditLogEntry, Contract, Target, RuleResult, Executor, ProcessSummary};
+}
+
+/// The ledger signing and verifier keys of the current project.
+pub mod ledger_keys {
+    /// The verifier key (vkey) of the configured signing key.
+    pub fn verifier_key() -> Result<String, String> {
+        crate::logging::ledger::load_signer()
+            .map(|s| s.verifier_key())
+            .map_err(|e| e.to_string())
+    }
 }
