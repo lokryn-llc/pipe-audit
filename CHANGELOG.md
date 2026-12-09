@@ -19,6 +19,9 @@ All notable changes to this project will be documented in this file.
   unparsable contracts. It now accepts `name`, `name.toml` or a path, prints
   the parse error and exits 1.
 - `date_format` failed every value for date-only formats like `%Y-%m-%d`.
+- `type` compared dtype names case-sensitively against Polars' debug name, so
+  `dtype = "int64"` failed on an Int64 column. Names are now case-insensitive
+  and accept the Python package's aliases (`str`, `bool`).
 - `pipa init` wrote an example contract that was invalid TOML and whose
   `row_count` limit was below the sample data's size, so the first `pipa run
   --all` failed.
