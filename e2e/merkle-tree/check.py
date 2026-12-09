@@ -1,6 +1,9 @@
 """Verify a pipa-sealed ledger with the merkle-tree reference implementation.
 
-Usage: python check.py <pipa project dir> <anchor dir> <merkle-tree checkout> <out.json>
+Usage: python check.py <pipa project dir> <anchor dir> <merkle-tree checkout | -> <out.json>
+
+With "-" instead of a checkout (e.g. merkle-tree installed from PyPI), the
+vectors are not compared file to file, only replayed through merkle_tree.
 
 Everything here is recomputed with merkle_tree (Python) from what pipa wrote
 on disk; nothing is taken from pipa's own verifier. It also writes an
@@ -27,7 +30,8 @@ from merkle_tree.checkpoint import CheckpointError, Verifier, open_checkpoint
 GENESIS = "0" * 64
 TAG = "pipe-audit/seal/1"
 
-project, anchor, mt, out = (Path(a) for a in sys.argv[1:5])
+project, anchor, out = (Path(a) for a in (sys.argv[1], sys.argv[2], sys.argv[4]))
+mt = Path(sys.argv[3]) if sys.argv[3] != "-" else "-"
 failures: list[str] = []
 
 
@@ -46,13 +50,38 @@ def content(sealed_at: str, file: str, sha256: str) -> bytes:
 
 
 # 1. Both repos pin the same format 1 test vectors.
-ours = json.loads((Path(__file__).parents[2] / "pipa-core/spec/ledger/vectors.json").read_text())
-theirs = json.loads((mt / "spec/vectors.json").read_text())
-check(ours == theirs, "pipe-audit and merkle-tree carry identical format 1 vectors")
+ours = json.loads((Path(__file__).parents[2] / "pipa-core/spec/ledger/vectors.json").read_text(encoding="utf-8"))
+if mt != "-":
+    theirs = json.loads((Path(mt) / "spec/vectors.json").read_text(encoding="utf-8"))
+    check(ours == theirs, "pipe-audit and merkle-tree carry identical format 1 vectors")
+
+# 1b. The merkle_tree in use reproduces pipe-audit's pinned vectors.
+v_hashes = [r["record_hash"] for r in ours["records"]]
+check(
+    all(Hasher.leaf_hash(r["prev_hash"], bytes.fromhex(r["content_hex"])) == r["record_hash"] for r in ours["records"]),
+    "vectors: record hashes reproduce",
+)
+check(
+    all(Hasher.compute_merkle_root(v_hashes[: int(n)]) == root for n, root in ours["roots"].items()),
+    "vectors: roots reproduce",
+)
+check(
+    all(Hasher.inclusion_proof(v_hashes[: p["tree_size"]], p["index"]) == p["path"] for p in ours["inclusion"]),
+    "vectors: inclusion proofs reproduce",
+)
+check(
+    all(Hasher.consistency_proof(v_hashes[: p["new_size"]], p["old_size"]) == p["path"] for p in ours["consistency"] if 0 < p["old_size"] < p["new_size"]),
+    "vectors: consistency proofs reproduce",
+)
+v_verifier = Verifier(ours["signer"]["vkey"])
+check(
+    all(open_checkpoint(c["note"], [v_verifier]).root == c["root"] for c in ours["checkpoints"]),
+    "vectors: signed checkpoints open",
+)
 
 # 2. Hash chain: recompute every record_hash from its content.
 logs = project / "logs"
-records = [json.loads(line) for line in (logs / "ledger.jsonl").read_text().splitlines() if line]
+records = [json.loads(line) for line in (logs / "ledger.jsonl").read_text(encoding="utf-8").splitlines() if line]
 check(len(records) >= 3, f"ledger has {len(records)} records")
 prev = GENESIS
 for i, r in enumerate(records):
@@ -65,9 +94,9 @@ for i, r in enumerate(records):
 hashes = [r["record_hash"] for r in records]
 
 # 3. The live checkpoint: signature, size and root.
-vkey = (project / "config/ledger.vkey").read_text().strip()
+vkey = (project / "config/ledger.vkey").read_text(encoding="utf-8").strip()
 verifier = Verifier(vkey)
-cp = open_checkpoint((logs / "checkpoint").read_text(), [verifier])
+cp = open_checkpoint((logs / "checkpoint").read_text(encoding="utf-8"), [verifier])
 check(cp.size == len(records), f"checkpoint size {cp.size} == ledger length")
 check(cp.root == Hasher.compute_merkle_root(hashes), "checkpoint root == merkle_tree root over the ledger")
 
@@ -76,8 +105,8 @@ notes = sorted(anchor.glob("*.note"), key=lambda p: int(p.stem))
 check(len(notes) >= 2, f"{len(notes)} anchored checkpoints")
 anchored = {}
 for p in notes:
-    a = open_checkpoint(p.read_text(), [verifier])
-    anchored[a.size] = (a, p.read_text())
+    a = open_checkpoint(p.read_text(encoding="utf-8"), [verifier])
+    anchored[a.size] = (a, p.read_text(encoding="utf-8"))
     check(a.size == int(p.stem), f"anchor {p.name} has size {a.size}")
     want = Hasher.compute_merkle_root(hashes[: a.size]) if a.size else hashlib.sha256(b"").hexdigest()
     check(a.root == want, f"anchor {a.size} root matches the ledger prefix")
@@ -97,7 +126,7 @@ check(
     != records[0]["record_hash"],
     "forged sha256 changes the record hash",
 )
-bad = (logs / "checkpoint").read_text().replace(f"\n{cp.size}\n", f"\n{cp.size + 1}\n", 1)
+bad = (logs / "checkpoint").read_text(encoding="utf-8").replace(f"\n{cp.size}\n", f"\n{cp.size + 1}\n", 1)
 try:
     open_checkpoint(bad, [verifier])
     check(False, "altered checkpoint is rejected")
@@ -110,7 +139,7 @@ roots = {str(s): (anchored[s][0].root if s in anchored else cp.root) for s in si
 interop = {
     "signer": {"vkey": vkey},
     "checkpoints": [{"size": s, "note": anchored[s][1]} for s in sorted(anchored)]
-    + [{"size": cp.size, "note": (logs / "checkpoint").read_text()}],
+    + [{"size": cp.size, "note": (logs / "checkpoint").read_text(encoding="utf-8")}],
     "records": [{"record_hash": h} for h in hashes],
     "roots": roots,
     "inclusion": [

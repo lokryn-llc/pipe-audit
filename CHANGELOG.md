@@ -2,7 +2,17 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-09
+One version for the CLI, the library crate and the Python package.
+
 ### Added
+- Wheels for Linux (x86_64, aarch64), macOS (x86_64, arm64) and Windows
+  (x64), published to PyPI as `pipe-audit` from version tags.
+- Joint e2e test with merkle-tree (`e2e/merkle-tree/`), and a smoke test that
+  installs the released packages from PyPI, crates.io and Homebrew and runs
+  the bindings tests, conformance suite and e2e against them.
+- `pipa --version` and `pipe_audit.__version__`.
 - Python bindings in `python/` (PyPI `pipe-audit`, import `pipe_audit`),
   built with maturin over `pipe-audit-core`, and
   `pipa_core::validate::validate_bytes` for in-memory validation.
@@ -19,6 +29,7 @@ All notable changes to this project will be documented in this file.
   proofs, signed checkpoints. Reproduces merkle-tree's format 1 test vectors.
 
 ### Changed
+- Homebrew tap moved to `lokryn-llc/pipa`: `brew install lokryn-llc/pipa/pipe-audit`.
 - Contracts are checked strictly. Unknown sections, keys, rules and rule
   parameters, rules at the wrong level, wrong types and out-of-range values
   are all reported at once, with "did you mean" suggestions, instead of

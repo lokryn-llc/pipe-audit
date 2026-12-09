@@ -37,7 +37,7 @@ The easiest way to install the `pipa` CLI is to download a pre-compiled installe
 **[➡️ Download the Latest Release from GitHub](https://github.com/lokryn-llc/pipe-audit/releases/latest)**
 
 * **Windows:** Download the `.msi` file and run the graphical installer.
-* **macOS:** Install via Homebrew (recommended) `brew install lokryn-suite/pipa/pipe-audit`
+* **macOS:** Install via Homebrew (recommended) `brew install lokryn-llc/pipa/pipe-audit`
 * **Linux:** Use the universal shell script.
 
 ---

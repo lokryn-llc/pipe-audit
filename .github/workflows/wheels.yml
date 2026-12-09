@@ -1,6 +1,7 @@
 # Builds the Python wheels (PyPI `pipe-audit`, import `pipe_audit`) and the
-# sdist from python/. Build only: nothing here uploads to PyPI. The publish
-# job gets added when the coordinated 0.3.0 release is approved.
+# sdist from python/. On a version tag, once every wheel passes its smoke
+# test, publishes to PyPI with trusted publishing (environment `pypi`), then
+# runs the released-package smoke test against PyPI.
 name: Python wheels
 
 on:
@@ -129,3 +130,34 @@ jobs:
           python -m pip install pytest polars jsonschema
           cd python/tests
           python -m pytest -q -p no:cacheprovider --import-mode=importlib .
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, macos, windows, sdist, smoke]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/pipe-audit
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*'
+          path: dist
+          merge-multiple: true
+      - name: Check the tag matches every artifact's version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          ls dist
+          for f in dist/*; do
+            case "$(basename "$f")" in pipe_audit-"$tag"-*|pipe_audit-"$tag".tar.gz) ;; *) echo "version mismatch: $f vs $tag"; exit 1;; esac
+          done
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  released:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    uses: ./.github/workflows/pypi-smoke.yml
+    with:
+      version: ${{ github.ref_name }}

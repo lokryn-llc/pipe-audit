@@ -20,7 +20,11 @@ import socket
 from dataclasses import dataclass, field
 from typing import Any
 
+from importlib.metadata import version as _dist_version
+
 from . import _native
+
+__version__: str = _dist_version("pipe-audit")
 
 __all__ = [
     "SPEC_VERSION",

@@ -5,7 +5,7 @@ use clap::{Parser, Subcommand};
 /// This struct defines the top-level CLI interface. It is parsed
 /// automatically by `clap` when `Cli::parse()` is called in `main.rs`.
 #[derive(Parser, Debug)]
-#[command(name = "pipa")]
+#[command(name = "pipa", version)]
 #[command(
     about = "Pipe Audit Data Quality CLI",
     long_about = "Pipa validates data contracts, manages profiles, verifies logs, \

@@ -25,3 +25,9 @@ PYTHON=python e2e/merkle-tree/run.sh ../merkle-tree
 
 CI runs it on every PR (`.github/workflows/e2e.yml`) against the merkle-tree
 commit whose vectors pipe-audit pins.
+
+`py_e2e.py` is the same check using only Python: the `pipe_audit` bindings
+seal the project and the installed `merkle_tree` verifies it, so it runs on
+any OS against local builds or PyPI releases. `.github/workflows/pypi-smoke.yml`
+runs it, the bindings tests and the conformance suite against the packages
+installed from PyPI after each release, weekly, and on demand.

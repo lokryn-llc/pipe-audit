@@ -48,3 +48,7 @@ jobs:
         run: |
           . .venv/bin/activate
           PYTHON=python e2e/merkle-tree/run.sh .merkle-tree
+      - name: Run the Python-only e2e (what the released-package smoke test runs)
+        run: |
+          . .venv/bin/activate
+          python e2e/merkle-tree/py_e2e.py .merkle-tree
