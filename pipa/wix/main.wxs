@@ -69,7 +69,7 @@
 
         <Package Id='*'
             Keywords='Installer'
-            Description='Command-line interface for the pipa audit engine'
+            Description='Validate data against TOML contracts, route it, and verify the audit log'
             Manufacturer='Daniel Wallace'
             InstallerVersion='450'
             Languages='1033'
@@ -173,7 +173,7 @@
         <!--<Icon Id='ProductICO' SourceFile='wix\Product.ico'/>-->
         <!--<Property Id='ARPPRODUCTICON' Value='ProductICO' />-->
 
-        <Property Id='ARPHELPLINK' Value='https://github.com/lokryn-llc/pipe-audit-core-cli'/>
+        <Property Id='ARPHELPLINK' Value='https://github.com/lokryn-llc/pipe-audit'/>
         
         <UI>
             <UIRef Id='WixUI_FeatureTree'/>

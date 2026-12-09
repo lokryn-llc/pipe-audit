@@ -1,18 +1,32 @@
 
 # Pipe Audit
 
-**Universal data validation and compliance audit engine for structured data pipelines.**
+**Data contracts in TOML, checked as files enter your pipeline, with an audit trail you can verify.**
 
-`pipe audit` helps **data engineers, developers, and technical managers** enforce reproducible, compliance‑grade validation without heavy setup.  
-Use it as a **Rust library** (`pipe-audit-core`), a **standalone CLI** (`pipe-audit` → installs the `pipa` binary), or both.
+Pipe Audit validates CSV and Parquet files against contracts written in plain
+TOML, routes each file to a destination or to quarantine based on the result,
+and records every step in a sealed audit log. Use it as a **standalone CLI**
+(`pipe-audit`, installs the `pipa` binary), as a **Rust library**
+(`pipe-audit-core`), or both.
 
 ---
 
 ## ✨ Features
-- **Cloud storage integration**: Azure Blob, Google Cloud Storage, Amazon S3  
-- **Compliance‑grade audit logging**: tamper‑resistant, JSON‑structured logs for every action  
-- **Simple TOML configuration**: define contracts, profiles, and validation rules in plain TOML  
-- **Flexible usage**: embed as a Rust library or run as a CLI tool  
+- **Contracts in a few lines of TOML.** File, column and multi-column rules
+  (`not_null`, `unique`, `pattern`, `range`, `in_set`, `date_format`,
+  `row_count`, `outlier_sigma` and more). No Python runtime, no scaffolding
+  beyond `pipa init`.
+- **Routing after the check.** A file that passes is written to
+  `[destination]`, one that fails to `[quarantine]`: local disk, Amazon S3,
+  Azure Blob or Google Cloud Storage, as CSV or Parquet. The whole file is
+  routed (rows are not split) and the source is left in place.
+- **An audit trail you can verify.** Every run, rule result and file write is
+  logged as JSON with who ran it and where. Each routed file is recorded with
+  its location, size and SHA-256. Daily logs are sealed into an encrypted hash
+  ledger, and `pipa logs verify` reports any sealed log that was edited,
+  deleted, renamed or injected.
+- **One binary.** Installers for Windows, macOS and Linux, or embed the
+  `pipe-audit-core` library in your own Rust code.
 
 ---
 
@@ -77,6 +91,40 @@ contracts after a failure and return a nonzero exit code if any contract failed.
 
 ---
 
+### Route files after validation
+
+Add sinks to a contract. Passing files go to `destination`, failing files to
+`quarantine`; leave either out (or use `type = "not_moved"`) to skip it.
+
+```toml
+[source]
+type = "local"
+location = "data/orders.csv"
+
+[destination]
+type = "s3"
+location = "s3://my-bucket/validated"
+profile = "prod-s3"          # from profiles.toml
+format = "parquet"           # optional; defaults to the source format
+
+[quarantine]
+type = "local"
+location = "quarantine"
+```
+
+Output files are named `<stem>_<YYYYmmdd_HHMMSS>.<ext>` (with `_quarantine`
+before the extension in quarantine).
+
+### What the audit trail proves today
+
+Sealing is tamper-evident on a single host: edits to a sealed log are
+detected. It does not yet detect the ledger being rolled back to an older
+copy, and the ledger key sits beside the logs, so someone with full write
+access to the host can rewrite history. Hash-chained, signed checkpoints and
+anchoring outside the host are on the roadmap.
+
+---
+
 ## 📦 Library Usage
 
 The crate is published as `pipe-audit-core` and imported as `pipa_core`.
@@ -123,7 +171,8 @@ See [LICENSE](LICENSE) for the full text. The Windows installer template retains
 ---
 
 ## 🔮 Roadmap
-- Richer docs with end‑to‑end examples  
-- Expanded connectors (databases, streaming sources)  
-- Containerized API service built on `pipe-audit-core`  
+- Hash-chained ledger with signed checkpoints, anchored outside the host
+  (for example S3 Object Lock), and verification from that anchor
+- Richer docs with end-to-end examples
+- More connectors (databases, streaming sources)  
 

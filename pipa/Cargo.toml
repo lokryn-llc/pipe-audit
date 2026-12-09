@@ -3,12 +3,12 @@ name = "pipe-audit"
 version = "0.2.1"
 edition = "2021"
 authors = ["Daniel Wallace"]
-description = "Command-line interface for the pipa audit engine"
-repository = "https://github.com/lokryn-llc/pipe-audit-core-cli"
+description = "Validate data against TOML contracts, route it, and verify the audit log"
+repository = "https://github.com/lokryn-llc/pipe-audit"
 readme = "README.md"
 license = "MIT"
 keywords = ["cli", "audit", "compliance", "data-quality"]
-homepage = "https://github.com/lokryn-llc/pipe-audit-core-cli"
+homepage = "https://github.com/lokryn-llc/pipe-audit"
 
 
 [package.metadata.wix]
