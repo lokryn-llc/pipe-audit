@@ -1,0 +1,17 @@
+[package]
+name = "pipe-audit-python"
+version = "0.3.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Python bindings for pipe-audit-core"
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+pipa = { package = "pipe-audit-core", path = "../pipa-core" }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread"] }

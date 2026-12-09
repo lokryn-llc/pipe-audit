@@ -1,0 +1,36 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "pipe-audit"
+version = "0.3.0"
+description = "Validate data against TOML contracts, route it, and keep a verifiable audit log. Python bindings to the Pipe Audit Rust core."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Lokryn LLC" }]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Quality Assurance",
+]
+keywords = ["data-validation", "data-quality", "audit", "contracts", "compliance"]
+dependencies = []
+
+[project.optional-dependencies]
+polars = ["polars>=1.0"]
+dev = ["pytest>=8", "polars>=1.0", "jsonschema>=4.20"]
+
+[project.urls]
+Homepage = "https://github.com/lokryn-llc/pipe-audit"
+Repository = "https://github.com/lokryn-llc/pipe-audit"
+
+[tool.maturin]
+module-name = "pipe_audit._native"
+python-source = "."
+features = ["pyo3/extension-module"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Added
+- Python bindings in `python/` (PyPI `pipe-audit`, import `pipe_audit`),
+  built with maturin over `pipe-audit-core`, and
+  `pipa_core::validate::validate_bytes` for in-memory validation.
 - Contract spec v1 (`pipa-core/spec/v1/`): one rule table (`rules.json`)
   shared with the Python package, a JSON Schema (`pipa contract schema`), and
   a shared conformance suite of 25 cases that both implementations run.

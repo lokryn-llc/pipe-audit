@@ -5,6 +5,8 @@ members = [
 ]
 
 resolver ="3"
+# The Python bindings build with maturin, not as part of the Rust workspace.
+exclude = ["python"]
 
 # Optional: if you want to share settings across crates
 [workspace.package]
