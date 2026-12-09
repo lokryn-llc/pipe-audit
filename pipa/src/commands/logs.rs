@@ -20,6 +20,9 @@ pub async fn verify(date: Option<&str>, _all: bool) {
 
     // Print engine-provided summary message
     println!("{}", message);
+    if let Some(err) = &verification.error {
+        eprintln!("❌ {}", err);
+    }
 
     // Print per-file verification results
     for file in &verification.files {

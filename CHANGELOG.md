@@ -1,6 +1,39 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Fixed
+- `pipa logs verify` no longer launders tampering. Sealing used to run after
+  every logged event (verify included) and sealed whatever was on disk, so a
+  backdated log, or a rewritten log after deleting the ledger, verified clean
+  on the second run. Now a log dated on or before the newest sealed log is
+  never sealed late, and a missing ledger is never silently restarted.
+- A corrupted ledger, a wrong or missing key no longer panic (exit 101) on
+  every command. Verify reports the problem and exits 1; other commands warn
+  that sealing was skipped and keep working.
+- Ledger writes are atomic (temp file + rename). Concurrent `pipa` runs used
+  to crash reading a half-written ledger (15 of 16 parallel runs in testing).
+- `pipa logs verify --date` with an invalid date, or with an empty ledger,
+  passed. It now fails with a clear error or reports the log as unsealed.
+- `pipa contract validate` always printed ✅ and exited 0, even for missing or
+  unparsable contracts. It now accepts `name`, `name.toml` or a path, prints
+  the parse error and exits 1.
+- `date_format` failed every value for date-only formats like `%Y-%m-%d`.
+- `pipa init` wrote an example contract that was invalid TOML and whose
+  `row_count` limit was below the sample data's size, so the first `pipa run
+  --all` failed.
+- `pipa run` printed "Check logs for details" for configuration errors that
+  were never logged; it now prints the reason. The completion message no
+  longer says ✅ for a failed run and is printed once.
+
+### Changed
+- `pipa init` starts an empty ledger. Projects created before this release
+  whose ledger was never written should run `pipa init` once, which starts the
+  ledger without touching existing files.
+- The ledger lives in the logger's log directory (`<logs_dir>/hash_ledger.enc`)
+  instead of always `logs/`.
+- `VerificationSummary` and `LogVerification` gained an `error` field.
+
 ## [0.2.1] - 2025-11-10
 ### Changed
 - Version bump for patch release

@@ -64,7 +64,11 @@ pub fn log_action<L: AuditLogger>(
             format!("📄 Contract '{}' retrieved", contract.unwrap_or("unknown"))
         }
         "contract_validated" => {
-            format!("✅ Contract '{}' validated", contract.unwrap_or("unknown"))
+            if details.is_some_and(|d| d.starts_with("error=")) {
+                format!("❌ Contract '{}' is invalid", contract.unwrap_or("unknown"))
+            } else {
+                format!("✅ Contract '{}' validated", contract.unwrap_or("unknown"))
+            }
         }
         "profiles_listed" => "👤 Profiles listed".to_string(),
         "profile_tested" => {
@@ -98,10 +102,16 @@ pub fn log_action<L: AuditLogger>(
             "🚀 Starting validation for '{}'",
             contract.unwrap_or("unknown")
         ),
-        "contract_validation_completed" => format!(
-            "✅ Validation completed for '{}'",
-            contract.unwrap_or("unknown")
-        ),
+        "contract_validation_completed" => {
+            let failed = details
+                .and_then(|d| d.split(", ").find_map(|kv| kv.strip_prefix("fail=")))
+                .is_some_and(|n| n != "0");
+            if failed {
+                format!("❌ Validation failed for '{}'", contract.unwrap_or("unknown"))
+            } else {
+                format!("✅ Validation passed for '{}'", contract.unwrap_or("unknown"))
+            }
+        }
         "health_check" => "🏥 Health check completed".to_string(),
         _ => format!("📝 Action: {}", event),
     }

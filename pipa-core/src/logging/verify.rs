@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::collections::HashMap;
 use std::fs;
 
-use crate::logging::ledger::{compute_sha256, read_ledger_plaintext};
+use crate::logging::ledger::{audit_log_date, compute_sha256, parse_ledger, try_read_ledger_in};
 
 /// Result of verifying a single log file
 pub struct FileVerification {
@@ -37,6 +37,9 @@ pub struct VerificationSummary {
     pub malformed: usize,
     pub unsealed: usize,
     pub files: Vec<FileVerification>, // per-file results
+    /// Set when verification could not be carried out as asked (unreadable
+    /// ledger, invalid date). A summary with an error is never valid.
+    pub error: Option<String>,
 }
 
 impl VerificationSummary {
@@ -48,6 +51,7 @@ impl VerificationSummary {
             malformed: 0,
             unsealed: 0,
             files: Vec::new(),
+            error: None,
         }
     }
 }
@@ -56,13 +60,28 @@ impl VerificationSummary {
 /// (`audit-YYYY-MM-DD.jsonl`). Other files in `logs/`, such as the encrypted
 /// ledger itself, are not audit logs and must not be reported as unsealed.
 fn is_audit_log(filename: &str) -> bool {
-    filename.starts_with("audit-") && filename.ends_with(".jsonl")
+    audit_log_date(filename).is_some()
 }
 
 /// Verify all sealed logs in the encrypted ledger
 pub fn verify_all() -> VerificationSummary {
     let today = Utc::now().format("%Y-%m-%d").to_string();
-    verify_all_in(Path::new("logs"), &read_ledger_plaintext(), &today)
+    verify_all_at(Path::new("logs"), &today)
+}
+
+/// Verify every audit log in `logs_dir`, reading its ledger from disk.
+///
+/// An unreadable ledger (corrupted, wrong key, key missing) is reported in
+/// `error`, and every log is then listed as unsealed.
+pub fn verify_all_at(logs_dir: &Path, today: &str) -> VerificationSummary {
+    match try_read_ledger_in(logs_dir) {
+        Ok(ledger) => verify_all_in(logs_dir, &ledger.unwrap_or_default(), today),
+        Err(e) => {
+            let mut summary = verify_all_in(logs_dir, b"", today);
+            summary.error = Some(e.to_string());
+            summary
+        }
+    }
 }
 
 /// Verify every audit log in `logs_dir` against a decrypted ledger.
@@ -76,24 +95,18 @@ pub fn verify_all_in(logs_dir: &Path, ledger_plaintext: &[u8], today: &str) -> V
     // 1. Read all sealed files from the ledger into a HashMap for quick lookups.
     // The map will store: filename -> stored_hash
     let mut sealed_files: HashMap<String, String> = HashMap::new();
-    if !ledger_plaintext.is_empty() {
-        let ledger_str = String::from_utf8_lossy(ledger_plaintext);
-        for line in ledger_str.lines() {
-            let parts: Vec<&str> = line.split_whitespace().collect();
-            if parts.len() < 3 {
-                summary.malformed += 1;
-                summary.files.push(FileVerification {
-                    filename: line.to_string(),
-                    status: FileStatus::Malformed,
-                    stored_hash: None,
-                    computed_hash: None,
-                });
-            } else {
-                let filename = parts[1].to_string();
-                let stored_hash = parts[2].to_string();
-                sealed_files.insert(filename, stored_hash);
-            }
-        }
+    let (entries, malformed) = parse_ledger(ledger_plaintext);
+    for line in malformed {
+        summary.malformed += 1;
+        summary.files.push(FileVerification {
+            filename: line,
+            status: FileStatus::Malformed,
+            stored_hash: None,
+            computed_hash: None,
+        });
+    }
+    for entry in entries {
+        sealed_files.insert(entry.filename, entry.sha256);
     }
 
     // 2. If the logs directory doesn't exist, we can't find any files.
@@ -175,90 +188,87 @@ pub fn verify_all_in(logs_dir: &Path, ledger_plaintext: &[u8], today: &str) -> V
 }
 /// Verify logs for a specific date (YYYY-MM-DD). Defaults to yesterday if None.
 pub fn verify_date(date: Option<&str>) -> VerificationSummary {
-    let logs_dir = PathBuf::from("logs");
+    let target_date = match date {
+        Some(d) => d.to_string(),
+        None => (Utc::now().date_naive() - chrono::Duration::days(1))
+            .format("%Y-%m-%d")
+            .to_string(),
+    };
+    let logs_dir = Path::new("logs");
+    match try_read_ledger_in(logs_dir) {
+        Ok(ledger) => verify_date_in(logs_dir, &ledger.unwrap_or_default(), &target_date),
+        Err(e) => {
+            let mut summary = verify_date_in(logs_dir, b"", &target_date);
+            summary.error = Some(e.to_string());
+            summary
+        }
+    }
+}
+
+/// Verify the audit log for `date` in `logs_dir` against a decrypted ledger.
+///
+/// A day with neither a log nor a ledger entry had no activity and verifies
+/// as empty. An invalid date is an error, not an empty success.
+pub fn verify_date_in(logs_dir: &Path, ledger_plaintext: &[u8], date: &str) -> VerificationSummary {
     let mut summary = VerificationSummary::new();
 
-    if !logs_dir.exists() {
-        return summary;
-    }
-
-    // 1. Pick target date
-    let target_date = match date {
-        Some(d) => match NaiveDate::parse_from_str(d, "%Y-%m-%d") {
-            Ok(date) => date.format("%Y-%m-%d").to_string(),
-            Err(_) => return summary,
-        },
-        None => {
-            let yesterday = Utc::now().date_naive() - chrono::Duration::days(1);
-            yesterday.format("%Y-%m-%d").to_string()
+    let target_date = match NaiveDate::parse_from_str(date, "%Y-%m-%d") {
+        Ok(d) => d.format("%Y-%m-%d").to_string(),
+        Err(_) => {
+            summary.error = Some(format!("invalid date '{date}', expected YYYY-MM-DD"));
+            return summary;
         }
     };
 
     let log_filename = format!("audit-{}.jsonl", target_date);
-    let log_path = logs_dir.join(&log_filename);
+    let log_path: PathBuf = logs_dir.join(&log_filename);
 
-    // 2. Decrypt ledger
-    let ledger_plaintext = read_ledger_plaintext();
-    if ledger_plaintext.is_empty() {
-        return summary;
-    }
-    let ledger_str = String::from_utf8_lossy(&ledger_plaintext);
+    let (entries, _) = parse_ledger(ledger_plaintext);
+    let stored_hash = entries
+        .iter()
+        .rev()
+        .find(|e| e.filename == log_filename)
+        .map(|e| e.sha256.clone());
 
-    // 3. File missing entirely
-    if !log_path.exists() {
-        summary.missing += 1;
-        summary.files.push(FileVerification {
-            filename: log_filename,
-            status: FileStatus::Missing,
-            stored_hash: None,
-            computed_hash: None,
-        });
-        return summary;
-    }
-
-    // 4. File exists, check if sealed in ledger
-    if let Some(line) = ledger_str.lines().find(|l| l.contains(&log_filename)) {
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        if parts.len() < 3 {
-            summary.malformed += 1;
+    match (log_path.exists(), stored_hash) {
+        (false, None) => {}
+        (false, Some(stored)) => {
+            summary.missing += 1;
             summary.files.push(FileVerification {
                 filename: log_filename,
-                status: FileStatus::Malformed,
-                stored_hash: None,
+                status: FileStatus::Missing,
+                stored_hash: Some(stored),
                 computed_hash: None,
             });
-            return summary;
         }
-
-        let stored_hash = parts[2].to_string();
-        let computed_hash = compute_sha256(&log_path);
-
-        if stored_hash == computed_hash {
-            summary.verified += 1;
+        (true, None) => {
+            let today = Utc::now().format("%Y-%m-%d").to_string();
+            if target_date != today {
+                summary.unsealed += 1;
+                summary.files.push(FileVerification {
+                    filename: log_filename,
+                    status: FileStatus::Unsealed,
+                    stored_hash: None,
+                    computed_hash: Some(compute_sha256(&log_path)),
+                });
+            }
+        }
+        (true, Some(stored)) => {
+            let computed = compute_sha256(&log_path);
+            let status = if stored == computed {
+                summary.verified += 1;
+                FileStatus::Verified
+            } else {
+                summary.mismatched += 1;
+                FileStatus::Mismatched
+            };
             summary.files.push(FileVerification {
                 filename: log_filename,
-                status: FileStatus::Verified,
-                stored_hash: Some(stored_hash),
-                computed_hash: Some(computed_hash),
-            });
-        } else {
-            summary.mismatched += 1;
-            summary.files.push(FileVerification {
-                filename: log_filename,
-                status: FileStatus::Mismatched,
-                stored_hash: Some(stored_hash),
-                computed_hash: Some(computed_hash),
+                status,
+                stored_hash: Some(stored),
+                computed_hash: Some(computed),
             });
         }
-    } else {
-        // File exists but not sealed in ledger
-        summary.unsealed += 1;
-        summary.files.push(FileVerification {
-            filename: log_filename,
-            status: FileStatus::Unsealed,
-            stored_hash: None,
-            computed_hash: None,
-        });
     }
 
     summary
@@ -312,5 +322,161 @@ mod tests {
         let gone = dir.path().join("nope");
         let s = verify_all_in(&gone, b"t audit-2025-01-01.jsonl abc\n", "2025-01-05");
         assert_eq!(s.missing, 1);
+    }
+
+    mod properties {
+        //! Model-based property tests: build a random set of sealed daily logs,
+        //! apply a random mix of tampering, and check that the verifier's
+        //! counts match exactly what was done.
+        use super::*;
+        use proptest::prelude::*;
+
+        #[derive(Debug, Clone)]
+        enum Fate {
+            Intact,
+            Modified(Vec<u8>),
+            Deleted,
+        }
+
+        fn fate() -> impl Strategy<Value = Fate> {
+            prop_oneof![
+                3 => Just(Fate::Intact),
+                1 => proptest::collection::vec(any::<u8>(), 0..64).prop_map(Fate::Modified),
+                1 => Just(Fate::Deleted),
+            ]
+        }
+
+        fn day(i: usize) -> String {
+            (NaiveDate::from_ymd_opt(2025, 1, 1).unwrap() + chrono::Duration::days(i as i64))
+                .format("%Y-%m-%d")
+                .to_string()
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(128))]
+
+            #[test]
+            fn verify_counts_match_the_tampering_applied(
+                logs in proptest::collection::vec(
+                    (proptest::collection::vec(any::<u8>(), 0..256), fate()), 0..12),
+                unsealed in 0usize..4,
+                malformed in proptest::collection::vec("[a-z]{1,8}( [a-z]{1,8})?", 0..3),
+            ) {
+                let dir = tempfile::tempdir().unwrap();
+                let mut ledger = String::new();
+                let (mut ok, mut mismatched, mut missing) = (0, 0, 0);
+
+                for (i, (body, fate)) in logs.iter().enumerate() {
+                    let name = format!("audit-{}.jsonl", day(i));
+                    let path = dir.path().join(&name);
+                    fs::write(&path, body).unwrap();
+                    ledger.push_str(&format!("t {name} {}\n", compute_sha256(&path)));
+                    match fate {
+                        Fate::Intact => ok += 1,
+                        Fate::Modified(new) => {
+                            fs::write(&path, new).unwrap();
+                            if new == body { ok += 1 } else { mismatched += 1 }
+                        }
+                        Fate::Deleted => {
+                            fs::remove_file(&path).unwrap();
+                            missing += 1;
+                        }
+                    }
+                }
+                for j in 0..unsealed {
+                    let name = format!("audit-{}.jsonl", day(100 + j));
+                    fs::write(dir.path().join(name), b"never sealed").unwrap();
+                }
+                for line in &malformed {
+                    ledger.push_str(line);
+                    ledger.push('\n');
+                }
+
+                let s = verify_all_in(dir.path(), ledger.as_bytes(), "2030-01-01");
+                prop_assert_eq!(s.verified, ok);
+                prop_assert_eq!(s.mismatched, mismatched);
+                prop_assert_eq!(s.missing, missing);
+                prop_assert_eq!(s.unsealed, unsealed);
+                prop_assert_eq!(s.malformed, malformed.len());
+                prop_assert_eq!(s.files.len(), ok + mismatched + missing + unsealed + malformed.len());
+                prop_assert!(s.error.is_none());
+            }
+
+            #[test]
+            fn any_single_byte_change_to_a_sealed_log_is_detected(
+                body in proptest::collection::vec(any::<u8>(), 1..512),
+                pos in any::<prop::sample::Index>(),
+                flip in 1u8..=255,
+            ) {
+                let dir = tempfile::tempdir().unwrap();
+                let path = dir.path().join("audit-2025-01-01.jsonl");
+                fs::write(&path, &body).unwrap();
+                let ledger = format!("t audit-2025-01-01.jsonl {}\n", compute_sha256(&path));
+
+                let mut tampered = body.clone();
+                let i = pos.index(tampered.len());
+                tampered[i] ^= flip;
+                fs::write(&path, &tampered).unwrap();
+
+                let all = verify_all_in(dir.path(), ledger.as_bytes(), "2030-01-01");
+                prop_assert_eq!(all.mismatched, 1);
+                let one = verify_date_in(dir.path(), ledger.as_bytes(), "2025-01-01");
+                prop_assert_eq!(one.mismatched, 1);
+            }
+
+            #[test]
+            fn verify_date_agrees_with_verify_all(
+                logs in proptest::collection::vec(
+                    (proptest::collection::vec(any::<u8>(), 0..64), fate()), 1..8),
+                pick in any::<prop::sample::Index>(),
+            ) {
+                let dir = tempfile::tempdir().unwrap();
+                let mut ledger = String::new();
+                for (i, (body, fate)) in logs.iter().enumerate() {
+                    let name = format!("audit-{}.jsonl", day(i));
+                    let path = dir.path().join(&name);
+                    fs::write(&path, body).unwrap();
+                    ledger.push_str(&format!("t {name} {}\n", compute_sha256(&path)));
+                    match fate {
+                        Fate::Intact => {}
+                        Fate::Modified(new) => fs::write(&path, new).unwrap(),
+                        Fate::Deleted => fs::remove_file(&path).unwrap(),
+                    }
+                }
+                let i = pick.index(logs.len());
+                let name = format!("audit-{}.jsonl", day(i));
+                let all = verify_all_in(dir.path(), ledger.as_bytes(), "2030-01-01");
+                let from_all = all.files.iter().find(|f| f.filename == name).map(|f| status_name(&f.status));
+                let one = verify_date_in(dir.path(), ledger.as_bytes(), &day(i));
+                let from_one = one.files.first().map(|f| status_name(&f.status));
+                prop_assert_eq!(from_all, from_one);
+            }
+
+            #[test]
+            fn ledger_parsing_never_panics(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
+                let dir = tempfile::tempdir().unwrap();
+                let _ = verify_all_in(dir.path(), &bytes, "2030-01-01");
+                let _ = verify_date_in(dir.path(), &bytes, "2025-01-01");
+            }
+
+            #[test]
+            fn verify_date_never_panics_on_arbitrary_input(date in ".{0,24}") {
+                let dir = tempfile::tempdir().unwrap();
+                let s = verify_date_in(dir.path(), b"", &date);
+                if NaiveDate::parse_from_str(&date, "%Y-%m-%d").is_err() {
+                    prop_assert!(s.error.is_some());
+                }
+            }
+        }
+
+        fn status_name(s: &FileStatus) -> &'static str {
+            match s {
+                FileStatus::Verified => "verified",
+                FileStatus::Mismatched => "mismatched",
+                FileStatus::Missing => "missing",
+                FileStatus::Malformed => "malformed",
+                FileStatus::Unsealed => "unsealed",
+            }
+        }
     }
 }

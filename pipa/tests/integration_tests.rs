@@ -210,7 +210,7 @@ validation = [{ rule = "unique" }]
             .args(["run", command])
             .assert()
             .code(expected_code)
-            .stdout(predicate::str::contains("Validation completed"))
+            .stdout(predicate::str::contains("Validation passed").or(predicate::str::contains("Validation failed")))
             .stdout(predicate::str::contains(if command == "--all" {
                 "zzz_valid"
             } else {
@@ -225,7 +225,7 @@ validation = [{ rule = "unique" }]
                 .args(["run", command])
                 .assert()
                 .code(1)
-                .stderr(predicate::str::contains("Validation failed for"));
+                .stderr(predicate::str::contains("could not run").and(predicate::str::contains("profiles.toml")));
         }
     }
 }
