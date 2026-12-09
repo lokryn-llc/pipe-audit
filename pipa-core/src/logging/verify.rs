@@ -6,9 +6,9 @@
 //! This ensures logs are tamper-evident: once sealed, any modification
 //! or deletion will be detected by verification.
 use chrono::{NaiveDate, Utc};
-use std::path::{Path, PathBuf};
 use std::collections::HashMap;
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use crate::logging::ledger::{audit_log_date, compute_sha256, parse_ledger, try_read_ledger_in};
 
@@ -294,7 +294,10 @@ mod tests {
 
         let s = verify_all_in(dir.path(), ledger.as_bytes(), "2025-01-03");
         assert_eq!(s.verified, 1);
-        assert_eq!(s.unsealed, 0, "ledger file and the active log must not count as unsealed");
+        assert_eq!(
+            s.unsealed, 0,
+            "ledger file and the active log must not count as unsealed"
+        );
         assert_eq!(s.mismatched + s.missing + s.malformed, 0);
     }
 

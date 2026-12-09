@@ -117,7 +117,9 @@ mod tests {
     #[test]
     fn custom_values_replace_the_default_tokens() {
         let df = make_df(&[Some("Ja"), Some("nein"), None]);
-        let v = BooleanValidator { values: Some(vec!["ja".into(), "nein".into()]) };
+        let v = BooleanValidator {
+            values: Some(vec!["ja".into(), "nein".into()]),
+        };
         assert_eq!(v.validate(&df, "col").unwrap().status, "pass");
         let df = make_df(&[Some("yes")]);
         assert_eq!(v.validate(&df, "col").unwrap().status, "fail");
@@ -127,6 +129,12 @@ mod tests {
     fn boolean_dtype_columns_pass() {
         let s = Series::new("col".into(), &[Some(true), None, Some(false)]);
         let df = DataFrame::new(vec![s.into()]).unwrap();
-        assert_eq!(BooleanValidator::default().validate(&df, "col").unwrap().status, "pass");
+        assert_eq!(
+            BooleanValidator::default()
+                .validate(&df, "col")
+                .unwrap()
+                .status,
+            "pass"
+        );
     }
 }

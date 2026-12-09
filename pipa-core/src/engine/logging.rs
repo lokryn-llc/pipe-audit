@@ -1,7 +1,7 @@
 //! Centralized logging functionality for engine operations
 
-use crate::logging::schema::{AuditLogEntry, Executor};
 use crate::logging::AuditLogger;
+use crate::logging::schema::{AuditLogEntry, Executor};
 use chrono::Utc;
 use hostname;
 use whoami;
@@ -107,9 +107,15 @@ pub fn log_action<L: AuditLogger>(
                 .and_then(|d| d.split(", ").find_map(|kv| kv.strip_prefix("fail=")))
                 .is_some_and(|n| n != "0");
             if failed {
-                format!("❌ Validation failed for '{}'", contract.unwrap_or("unknown"))
+                format!(
+                    "❌ Validation failed for '{}'",
+                    contract.unwrap_or("unknown")
+                )
             } else {
-                format!("✅ Validation passed for '{}'", contract.unwrap_or("unknown"))
+                format!(
+                    "✅ Validation passed for '{}'",
+                    contract.unwrap_or("unknown")
+                )
             }
         }
         "health_check" => "🏥 Health check completed".to_string(),

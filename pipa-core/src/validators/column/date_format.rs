@@ -131,7 +131,9 @@ mod tests {
     fn date_only_format_accepts_valid_dates() {
         // Regression: NaiveDateTime alone rejected every value for `%Y-%m-%d`.
         let df = make_str_df(&[Some("2024-01-05"), Some("2024-12-31"), None]);
-        let v = DateFormatValidator { format: "%Y-%m-%d".to_string() };
+        let v = DateFormatValidator {
+            format: "%Y-%m-%d".to_string(),
+        };
         let r = v.validate(&df, "col").unwrap();
         assert_eq!(r.status, "pass", "{:?}", r.details);
     }
@@ -139,7 +141,9 @@ mod tests {
     #[test]
     fn date_only_format_rejects_impossible_dates() {
         let df = make_str_df(&[Some("2024-02-30"), Some("2024-13-01"), Some("2024-01-05")]);
-        let v = DateFormatValidator { format: "%Y-%m-%d".to_string() };
+        let v = DateFormatValidator {
+            format: "%Y-%m-%d".to_string(),
+        };
         let r = v.validate(&df, "col").unwrap();
         assert_eq!(r.status, "fail");
         assert_eq!(r.details.as_deref(), Some("bad_count=2, format=%Y-%m-%d"));
@@ -147,11 +151,35 @@ mod tests {
 
     #[test]
     fn time_only_and_datetime_formats_work() {
-        let t = DateFormatValidator { format: "%H:%M:%S".to_string() };
-        assert_eq!(t.validate(&make_str_df(&[Some("23:59:59")]), "col").unwrap().status, "pass");
-        assert_eq!(t.validate(&make_str_df(&[Some("24:00:01")]), "col").unwrap().status, "fail");
-        let dt = DateFormatValidator { format: "%Y-%m-%dT%H:%M:%S".to_string() };
-        assert_eq!(dt.validate(&make_str_df(&[Some("2024-01-05T10:00:00")]), "col").unwrap().status, "pass");
-        assert_eq!(dt.validate(&make_str_df(&[Some("2024-01-05")]), "col").unwrap().status, "fail");
+        let t = DateFormatValidator {
+            format: "%H:%M:%S".to_string(),
+        };
+        assert_eq!(
+            t.validate(&make_str_df(&[Some("23:59:59")]), "col")
+                .unwrap()
+                .status,
+            "pass"
+        );
+        assert_eq!(
+            t.validate(&make_str_df(&[Some("24:00:01")]), "col")
+                .unwrap()
+                .status,
+            "fail"
+        );
+        let dt = DateFormatValidator {
+            format: "%Y-%m-%dT%H:%M:%S".to_string(),
+        };
+        assert_eq!(
+            dt.validate(&make_str_df(&[Some("2024-01-05T10:00:00")]), "col")
+                .unwrap()
+                .status,
+            "pass"
+        );
+        assert_eq!(
+            dt.validate(&make_str_df(&[Some("2024-01-05")]), "col")
+                .unwrap()
+                .status,
+            "fail"
+        );
     }
 }

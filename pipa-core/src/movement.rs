@@ -31,12 +31,48 @@ use anyhow::{Result, anyhow, bail};
 use chrono::Utc;
 use polars::prelude::{CsvWriter, DataFrame, ParquetWriter};
 use polars_io::SerWriter;
+use sha2::{Digest, Sha256};
 use std::io::Cursor;
 use std::path::Path;
 use url::Url;
 
 /// File movement orchestrator.
 pub struct FileMovement;
+
+/// What a successful write produced, so the audit log can record exactly
+/// where the data went and which bytes were written.
+#[derive(Debug, Clone)]
+pub struct MovementReceipt {
+    pub location: String,
+    pub bytes: usize,
+    pub sha256: String,
+}
+
+impl MovementReceipt {
+    /// `location=… bytes=… sha256=…`, the form recorded in audit log details.
+    pub fn details(&self) -> String {
+        format!(
+            "location={} bytes={} sha256={}",
+            self.location, self.bytes, self.sha256
+        )
+    }
+}
+
+/// Output format: the explicit override, else the source file's extension
+/// (csv or parquet), else csv. Keeps the filename extension and the bytes in
+/// agreement, so a Parquet source is never written as CSV into `x.parquet`.
+fn output_format(original_location: &str, format_override: Option<&str>) -> String {
+    format_override
+        .map(str::to_string)
+        .or_else(|| {
+            Path::new(original_location)
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(|e| e.to_lowercase())
+                .filter(|e| e == "csv" || e == "parquet")
+        })
+        .unwrap_or_else(|| "csv".to_string())
+}
 
 impl FileMovement {
     /// Validate connectivity for source, destination, and quarantine profiles.
@@ -100,9 +136,7 @@ impl FileMovement {
         let path = Path::new(original_location);
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
 
-        let extension = format_override
-            .or_else(|| path.extension().and_then(|s| s.to_str()))
-            .unwrap_or("csv");
+        let extension = output_format(original_location, format_override);
 
         if is_quarantine {
             format!("{}_{}_quarantine.{}", stem, timestamp, extension)
@@ -117,22 +151,29 @@ impl FileMovement {
         original_location: &str,
         destination: &Destination,
         profiles: &Profiles,
-    ) -> Result<()> {
+    ) -> Result<MovementReceipt> {
+        let base = destination
+            .location
+            .as_deref()
+            .ok_or_else(|| anyhow!("destination has no location"))?;
         let filename =
             Self::generate_filename(original_location, false, destination.format.as_deref());
-        let format = destination.format.as_deref().unwrap_or("csv");
-        let data = Self::serialize_dataframe(df, format)?;
+        let format = output_format(original_location, destination.format.as_deref());
+        let data = Self::serialize_dataframe(df, &format)?;
+        let location = Self::build_destination_path(base, &filename);
 
         let write_config = Source {
             r#type: destination.r#type.clone(),
-            location: Some(Self::build_destination_path(
-                destination.location.as_ref().unwrap(),
-                &filename,
-            )),
+            location: Some(location.clone()),
             profile: destination.profile.clone(),
         };
 
-        Self::write_data_via_connector(&data, &write_config, profiles).await
+        Self::write_data_via_connector(&data, &write_config, profiles).await?;
+        Ok(MovementReceipt {
+            location,
+            bytes: data.len(),
+            sha256: format!("{:x}", Sha256::digest(&data)),
+        })
     }
 
     /// Write failed data to the configured **quarantine**.
@@ -141,22 +182,29 @@ impl FileMovement {
         original_location: &str,
         quarantine: &Quarantine,
         profiles: &Profiles,
-    ) -> Result<()> {
+    ) -> Result<MovementReceipt> {
+        let base = quarantine
+            .location
+            .as_deref()
+            .ok_or_else(|| anyhow!("quarantine has no location"))?;
         let filename =
             Self::generate_filename(original_location, true, quarantine.format.as_deref());
-        let format = quarantine.format.as_deref().unwrap_or("csv");
-        let data = Self::serialize_dataframe(df, format)?;
+        let format = output_format(original_location, quarantine.format.as_deref());
+        let data = Self::serialize_dataframe(df, &format)?;
+        let location = Self::build_destination_path(base, &filename);
 
         let write_config = Source {
             r#type: quarantine.r#type.clone(),
-            location: Some(Self::build_destination_path(
-                quarantine.location.as_ref().unwrap(),
-                &filename,
-            )),
+            location: Some(location.clone()),
             profile: quarantine.profile.clone(),
         };
 
-        Self::write_data_via_connector(&data, &write_config, profiles).await
+        Self::write_data_via_connector(&data, &write_config, profiles).await?;
+        Ok(MovementReceipt {
+            location,
+            bytes: data.len(),
+            sha256: format!("{:x}", Sha256::digest(&data)),
+        })
     }
 
     /// Build a full destination path by appending filename to base location.
@@ -176,7 +224,10 @@ impl FileMovement {
     ) -> Result<()> {
         match config.r#type.as_str() {
             "local" => {
-                let location = config.location.as_ref().unwrap();
+                let location = config
+                    .location
+                    .as_ref()
+                    .ok_or_else(|| anyhow!("sink has no location"))?;
                 if let Some(parent) = Path::new(location).parent() {
                     std::fs::create_dir_all(parent)?;
                 }
@@ -185,11 +236,17 @@ impl FileMovement {
                 Ok(())
             }
             "s3" => {
-                let profile_name = config.profile.as_ref().unwrap();
+                let profile_name = config
+                    .profile
+                    .as_ref()
+                    .ok_or_else(|| anyhow!("{} sink needs a profile", config.r#type))?;
                 let profile = profiles
                     .get(profile_name)
                     .ok_or_else(|| anyhow!("Profile '{}' not found", profile_name))?;
-                let location = config.location.as_ref().unwrap();
+                let location = config
+                    .location
+                    .as_ref()
+                    .ok_or_else(|| anyhow!("sink has no location"))?;
                 let url = Url::parse(location)?;
                 let connector = S3Connector::from_profile_and_url(profile, &url).await?;
                 connector.put_object_from_url(location, data).await?;
@@ -197,11 +254,17 @@ impl FileMovement {
                 Ok(())
             }
             "azure" => {
-                let profile_name = config.profile.as_ref().unwrap();
+                let profile_name = config
+                    .profile
+                    .as_ref()
+                    .ok_or_else(|| anyhow!("{} sink needs a profile", config.r#type))?;
                 let profile = profiles
                     .get(profile_name)
                     .ok_or_else(|| anyhow!("Profile '{}' not found", profile_name))?;
-                let location = config.location.as_ref().unwrap();
+                let location = config
+                    .location
+                    .as_ref()
+                    .ok_or_else(|| anyhow!("sink has no location"))?;
                 let url = Url::parse(location)?;
                 let connector = AzureConnector::from_profile_and_url(profile, &url).await?;
                 connector.put_object_from_url(location, data).await?;
@@ -209,11 +272,17 @@ impl FileMovement {
                 Ok(())
             }
             "gcs" => {
-                let profile_name = config.profile.as_ref().unwrap();
+                let profile_name = config
+                    .profile
+                    .as_ref()
+                    .ok_or_else(|| anyhow!("{} sink needs a profile", config.r#type))?;
                 let profile = profiles
                     .get(profile_name)
                     .ok_or_else(|| anyhow!("Profile '{}' not found", profile_name))?;
-                let location = config.location.as_ref().unwrap();
+                let location = config
+                    .location
+                    .as_ref()
+                    .ok_or_else(|| anyhow!("sink has no location"))?;
                 let url = Url::parse(location)?;
                 let connector = GCSConnector::from_profile_and_url(profile, &url).await?;
                 connector.put_object_from_url(location, data).await?;

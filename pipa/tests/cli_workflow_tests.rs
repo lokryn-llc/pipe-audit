@@ -18,7 +18,11 @@ fn pipa(dir: &TempDir, args: &[&str]) -> Command {
 }
 
 fn write_contract(dir: &TempDir, name: &str, body: &str) {
-    fs::write(dir.path().join("contracts").join(format!("{name}.toml")), body).unwrap();
+    fs::write(
+        dir.path().join("contracts").join(format!("{name}.toml")),
+        body,
+    )
+    .unwrap();
 }
 
 const ORDERS_CSV: &str = "id,ordered_on,status,amount\n\
@@ -59,7 +63,9 @@ fn init_then_run_all_passes_out_of_the_box() {
     // Regression: the generated example contract was invalid TOML and its
     // row_count limit was below the generated sample's size.
     let dir = project();
-    pipa(&dir, &["contract", "validate", "example"]).assert().success();
+    pipa(&dir, &["contract", "validate", "example"])
+        .assert()
+        .success();
     pipa(&dir, &["run", "--all"])
         .assert()
         .success()
@@ -79,7 +85,9 @@ fn init_is_idempotent() {
 fn contract_validate_accepts_name_file_or_path() {
     let dir = project();
     for arg in ["example", "example.toml", "contracts/example.toml"] {
-        pipa(&dir, &["contract", "validate", arg]).assert().success();
+        pipa(&dir, &["contract", "validate", arg])
+            .assert()
+            .success();
     }
 }
 
@@ -97,7 +105,11 @@ fn contract_validate_fails_for_a_missing_contract() {
 #[test]
 fn contract_validate_fails_for_invalid_toml_and_says_why() {
     let dir = project();
-    write_contract(&dir, "broken", "[contract]\nname = \"oops\nversion = \"1\"\n");
+    write_contract(
+        &dir,
+        "broken",
+        "[contract]\nname = \"oops\nversion = \"1\"\n",
+    );
     pipa(&dir, &["contract", "validate", "broken"])
         .assert()
         .failure()
@@ -119,15 +131,25 @@ fn contract_validate_fails_for_a_missing_required_field() {
 fn contract_tags_are_optional() {
     // Matches the Python package, which never required them.
     let dir = project();
-    write_contract(&dir, "no_tags", "[contract]\nname = \"x\"\nversion = \"1\"\n");
-    pipa(&dir, &["contract", "validate", "no_tags"]).assert().success();
+    write_contract(
+        &dir,
+        "no_tags",
+        "[contract]\nname = \"x\"\nversion = \"1\"\n",
+    );
+    pipa(&dir, &["contract", "validate", "no_tags"])
+        .assert()
+        .success();
 }
 
 #[test]
 fn run_reports_why_a_contract_could_not_run() {
     // Regression: the CLI said "Check logs for details" but logged nothing.
     let dir = project();
-    write_contract(&dir, "no_source", "[contract]\nname = \"x\"\nversion = \"1\"\ntags = []\n");
+    write_contract(
+        &dir,
+        "no_source",
+        "[contract]\nname = \"x\"\nversion = \"1\"\ntags = []\n",
+    );
     pipa(&dir, &["run", "no_source"])
         .assert()
         .failure()
@@ -149,7 +171,9 @@ fn run_passes_a_clean_dataset_with_date_rules() {
 #[test]
 fn run_fails_and_says_so_when_a_rule_fails() {
     let dir = project();
-    let bad = ORDERS_CSV.replace("2024-02-29", "2023-02-29").replace("pending", "lost");
+    let bad = ORDERS_CSV
+        .replace("2024-02-29", "2023-02-29")
+        .replace("pending", "lost");
     fs::write(dir.path().join("data/orders.csv"), bad).unwrap();
     write_contract(&dir, "orders", &orders_contract(""));
     pipa(&dir, &["run", "orders"])
@@ -180,7 +204,10 @@ fn run_writes_rule_results_to_the_audit_log() {
         .map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("bad JSONL line {l:?}: {e}")))
         .collect();
     for e in &entries {
-        assert!(e["timestamp"].is_string() && e["executor"]["user"].is_string(), "{e}");
+        assert!(
+            e["timestamp"].is_string() && e["executor"]["user"].is_string(),
+            "{e}"
+        );
     }
     let results: Vec<&serde_json::Value> =
         entries.iter().filter_map(|e| e.get("results")).collect();
@@ -189,7 +216,12 @@ fn run_writes_rule_results_to_the_audit_log() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|r| (r["column"].as_str().unwrap().to_string(), r["result"].as_str().unwrap().to_string()))
+        .map(|r| {
+            (
+                r["column"].as_str().unwrap().to_string(),
+                r["result"].as_str().unwrap().to_string(),
+            )
+        })
         .collect();
     assert_eq!(rules.len(), 4, "{rules:?}");
     assert!(rules.iter().all(|(_, res)| res == "pass"), "{rules:?}");
@@ -208,7 +240,11 @@ fn boolean_and_pattern_rules_match_the_python_package() {
     // Shared semantics: `pattern` matches anywhere (anchor with ^...$),
     // `boolean` accepts true/false/1/0/t/f/yes/no/y/n in any case, or `values`.
     let dir = project();
-    fs::write(dir.path().join("data/flags.csv"), "code,flag,ja\nxabc,Yes,Ja\nabc,n,nein\n").unwrap();
+    fs::write(
+        dir.path().join("data/flags.csv"),
+        "code,flag,ja\nxabc,Yes,Ja\nabc,n,nein\n",
+    )
+    .unwrap();
     write_contract(
         &dir,
         "flags",

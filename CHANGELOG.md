@@ -3,6 +3,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Fixed
+- A Parquet source routed to `[destination]` or `[quarantine]` without a
+  `format` was written as CSV bytes into a `.parquet` file. Output now defaults
+  to the source format (csv or parquet).
+- A `[destination]` or `[quarantine]` without `location`, or a cloud sink
+  without `profile`, panicked. It is now logged as `movement_error`.
+- `movement_success` and `movement_quarantine` audit events now record
+  `location=… bytes=… sha256=…` of the file written, so the sealed log proves
+  where each file went and what was written.
 - `pipa logs verify` no longer launders tampering. Sealing used to run after
   every logged event (verify included) and sealed whatever was on disk, so a
   backdated log, or a rewritten log after deleting the ledger, verified clean

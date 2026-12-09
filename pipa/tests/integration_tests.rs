@@ -1,7 +1,7 @@
 use assert_cmd::Command;
 use predicates::prelude::*;
-use tempfile::TempDir;
 use std::fs;
+use tempfile::TempDir;
 
 #[test]
 fn test_cli_help() {
@@ -18,19 +18,13 @@ fn test_health_command_runs() {
 #[test]
 fn test_contract_list_command_runs() {
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("contract")
-        .arg("list")
-        .assert()
-        .success();
+    cmd.arg("contract").arg("list").assert().success();
 }
 
 #[test]
 fn test_profile_list_command_runs() {
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("profile")
-        .arg("list")
-        .assert()
-        .success();
+    cmd.arg("profile").arg("list").assert().success();
 }
 
 #[test]
@@ -39,7 +33,9 @@ fn test_run_without_args_fails() {
     cmd.arg("run")
         .assert()
         .failure()
-        .stderr(predicates::str::contains("Must specify either contract name or --all"));
+        .stderr(predicates::str::contains(
+            "Must specify either contract name or --all",
+        ));
 }
 
 #[test]
@@ -50,7 +46,9 @@ fn test_run_with_both_contract_and_all_fails() {
         .arg("--all")
         .assert()
         .failure()
-        .stderr(predicates::str::contains("Cannot specify both contract name and --all"));
+        .stderr(predicates::str::contains(
+            "Cannot specify both contract name and --all",
+        ));
 }
 
 #[test]
@@ -64,37 +62,25 @@ fn test_no_command_shows_message() {
 #[test]
 fn test_verbose_flag_accepted() {
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("-v")
-        .arg("health")
-        .assert()
-        .success();
+    cmd.arg("-v").arg("health").assert().success();
 }
 
 #[test]
 fn test_contract_validate_requires_file() {
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("contract")
-        .arg("validate")
-        .assert()
-        .failure();
+    cmd.arg("contract").arg("validate").assert().failure();
 }
 
 #[test]
 fn test_contract_show_requires_name() {
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("contract")
-        .arg("show")
-        .assert()
-        .failure();
+    cmd.arg("contract").arg("show").assert().failure();
 }
 
 #[test]
 fn test_profile_test_requires_name() {
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("profile")
-        .arg("test")
-        .assert()
-        .failure();
+    cmd.arg("profile").arg("test").assert().failure();
 }
 
 #[test]
@@ -128,10 +114,7 @@ fn test_logs_verify_accepts_all() {
 fn test_init_command_creates_structure() {
     let temp_dir = TempDir::new().unwrap();
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.current_dir(&temp_dir)
-        .arg("init")
-        .assert()
-        .success();
+    cmd.current_dir(&temp_dir).arg("init").assert().success();
 
     // Verify that init created expected directories
     assert!(temp_dir.path().join("contracts").exists());
@@ -210,7 +193,10 @@ validation = [{ rule = "unique" }]
             .args(["run", command])
             .assert()
             .code(expected_code)
-            .stdout(predicate::str::contains("Validation passed").or(predicate::str::contains("Validation failed")))
+            .stdout(
+                predicate::str::contains("Validation passed")
+                    .or(predicate::str::contains("Validation failed")),
+            )
             .stdout(predicate::str::contains(if command == "--all" {
                 "zzz_valid"
             } else {
@@ -225,7 +211,10 @@ validation = [{ rule = "unique" }]
                 .args(["run", command])
                 .assert()
                 .code(1)
-                .stderr(predicate::str::contains("could not run").and(predicate::str::contains("profiles.toml")));
+                .stderr(
+                    predicate::str::contains("could not run")
+                        .and(predicate::str::contains("profiles.toml")),
+                );
         }
     }
 }
@@ -298,11 +287,7 @@ fn test_verbose_flag_with_different_commands() {
 #[test]
 fn test_short_verbose_flag_with_different_commands() {
     let mut cmd = Command::cargo_bin("pipa").unwrap();
-    cmd.arg("-v")
-        .arg("contract")
-        .arg("list")
-        .assert()
-        .success();
+    cmd.arg("-v").arg("contract").arg("list").assert().success();
 }
 
 #[test]
@@ -311,7 +296,11 @@ fn test_run_all_continues_past_malformed_contract() {
     fs::create_dir(temp_dir.path().join("contracts")).unwrap();
     fs::write(temp_dir.path().join("profiles.toml"), "").unwrap();
     fs::write(temp_dir.path().join("valid.csv"), "id\n1\n2\n").unwrap();
-    fs::write(temp_dir.path().join("contracts/aaa_broken.toml"), "this is = = not toml").unwrap();
+    fs::write(
+        temp_dir.path().join("contracts/aaa_broken.toml"),
+        "this is = = not toml",
+    )
+    .unwrap();
     fs::write(
         temp_dir.path().join("contracts/zzz_valid.toml"),
         r#"[contract]
@@ -345,7 +334,12 @@ fn test_logs_verify_all_passes_on_fresh_project() {
     // Writing today's log and the encrypted ledger must not make a clean
     // project fail verification.
     let temp_dir = TempDir::new().unwrap();
-    Command::cargo_bin("pipa").unwrap().current_dir(&temp_dir).arg("init").assert().success();
+    Command::cargo_bin("pipa")
+        .unwrap()
+        .current_dir(&temp_dir)
+        .arg("init")
+        .assert()
+        .success();
     for _ in 0..2 {
         Command::cargo_bin("pipa")
             .unwrap()
@@ -359,13 +353,28 @@ fn test_logs_verify_all_passes_on_fresh_project() {
 #[test]
 fn test_logs_verify_detects_tampering() {
     let temp_dir = TempDir::new().unwrap();
-    Command::cargo_bin("pipa").unwrap().current_dir(&temp_dir).arg("init").assert().success();
+    Command::cargo_bin("pipa")
+        .unwrap()
+        .current_dir(&temp_dir)
+        .arg("init")
+        .assert()
+        .success();
     let old_log = temp_dir.path().join("logs/audit-2000-01-01.jsonl");
     fs::write(&old_log, "{\"event\":\"original\"}\n").unwrap();
 
     // Any command that writes an audit event seals logs from earlier days.
-    Command::cargo_bin("pipa").unwrap().current_dir(&temp_dir).args(["contract", "list"]).assert().success();
-    Command::cargo_bin("pipa").unwrap().current_dir(&temp_dir).args(["logs", "verify", "--all"]).assert().success();
+    Command::cargo_bin("pipa")
+        .unwrap()
+        .current_dir(&temp_dir)
+        .args(["contract", "list"])
+        .assert()
+        .success();
+    Command::cargo_bin("pipa")
+        .unwrap()
+        .current_dir(&temp_dir)
+        .args(["logs", "verify", "--all"])
+        .assert()
+        .success();
 
     fs::write(&old_log, "{\"event\":\"edited\"}\n").unwrap();
     Command::cargo_bin("pipa")

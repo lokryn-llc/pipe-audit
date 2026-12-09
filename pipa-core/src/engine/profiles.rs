@@ -34,7 +34,10 @@ pub fn list_profiles<L: AuditLogger>(logger: &L) -> Result<(ProfileList, String)
 }
 
 /// Test a profile's connectivity
-pub async fn test_profile<L: AuditLogger>(logger: &L, profile_name: &str) -> (ProfileTestResult, String) {
+pub async fn test_profile<L: AuditLogger>(
+    logger: &L,
+    profile_name: &str,
+) -> (ProfileTestResult, String) {
     let profiles = match load_profiles() {
         Ok(p) => p,
         Err(_) => {

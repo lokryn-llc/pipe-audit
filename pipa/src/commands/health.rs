@@ -1,5 +1,5 @@
-use pipa::health::run_health_check;
 use pipa::audit_logging::JsonlLogger;
+use pipa::health::run_health_check;
 
 /// Run a system health check.
 ///

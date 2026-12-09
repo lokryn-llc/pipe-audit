@@ -168,14 +168,12 @@ mod tests {
         let args = Cli::parse_from(&["pipa", "contract", "validate", "test.toml"]);
 
         match args.command {
-            Some(Commands::Contract { contract_command }) => {
-                match contract_command {
-                    ContractCommands::Validate { file } => {
-                        assert_eq!(file, "test.toml");
-                    }
-                    _ => panic!("Expected Validate command"),
+            Some(Commands::Contract { contract_command }) => match contract_command {
+                ContractCommands::Validate { file } => {
+                    assert_eq!(file, "test.toml");
                 }
-            }
+                _ => panic!("Expected Validate command"),
+            },
             _ => panic!("Expected Contract command"),
         }
     }
@@ -197,14 +195,12 @@ mod tests {
         let args = Cli::parse_from(&["pipa", "contract", "show", "my_contract"]);
 
         match args.command {
-            Some(Commands::Contract { contract_command }) => {
-                match contract_command {
-                    ContractCommands::Show { name } => {
-                        assert_eq!(name, "my_contract");
-                    }
-                    _ => panic!("Expected Show command"),
+            Some(Commands::Contract { contract_command }) => match contract_command {
+                ContractCommands::Show { name } => {
+                    assert_eq!(name, "my_contract");
                 }
-            }
+                _ => panic!("Expected Show command"),
+            },
             _ => panic!("Expected Contract command"),
         }
     }
@@ -226,14 +222,12 @@ mod tests {
         let args = Cli::parse_from(&["pipa", "profile", "test", "my_profile"]);
 
         match args.command {
-            Some(Commands::Profile { profile_command }) => {
-                match profile_command {
-                    ProfileCommands::Test { profile } => {
-                        assert_eq!(profile, "my_profile");
-                    }
-                    _ => panic!("Expected Test command"),
+            Some(Commands::Profile { profile_command }) => match profile_command {
+                ProfileCommands::Test { profile } => {
+                    assert_eq!(profile, "my_profile");
                 }
-            }
+                _ => panic!("Expected Test command"),
+            },
             _ => panic!("Expected Profile command"),
         }
     }
@@ -255,14 +249,12 @@ mod tests {
         let args = Cli::parse_from(&["pipa", "logs", "verify", "--date", "2025-01-15"]);
 
         match args.command {
-            Some(Commands::Logs { logs_command }) => {
-                match logs_command {
-                    LogsCommands::Verify { date, all } => {
-                        assert_eq!(date, Some("2025-01-15".to_string()));
-                        assert!(!all);
-                    }
+            Some(Commands::Logs { logs_command }) => match logs_command {
+                LogsCommands::Verify { date, all } => {
+                    assert_eq!(date, Some("2025-01-15".to_string()));
+                    assert!(!all);
                 }
-            }
+            },
             _ => panic!("Expected Logs command"),
         }
     }
@@ -272,14 +264,12 @@ mod tests {
         let args = Cli::parse_from(&["pipa", "logs", "verify", "--all"]);
 
         match args.command {
-            Some(Commands::Logs { logs_command }) => {
-                match logs_command {
-                    LogsCommands::Verify { date, all } => {
-                        assert_eq!(date, None);
-                        assert!(all);
-                    }
+            Some(Commands::Logs { logs_command }) => match logs_command {
+                LogsCommands::Verify { date, all } => {
+                    assert_eq!(date, None);
+                    assert!(all);
                 }
-            }
+            },
             _ => panic!("Expected Logs command"),
         }
     }

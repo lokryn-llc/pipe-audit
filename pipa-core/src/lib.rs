@@ -89,6 +89,8 @@ pub mod init {
 /// Provides the `AuditLogger` trait and implementations for different backends.
 /// Consumers can use the built-in JSONL logger or implement their own.
 pub mod audit_logging {
+    pub use crate::logging::schema::{
+        AuditLogEntry, Contract, Executor, ProcessSummary, RuleResult, Target,
+    };
     pub use crate::logging::{AuditLogger, JsonlLogger, NoOpLogger};
-    pub use crate::logging::schema::{AuditLogEntry, Contract, Target, RuleResult, Executor, ProcessSummary};
 }

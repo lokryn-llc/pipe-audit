@@ -27,7 +27,10 @@ pub fn check_system_health() -> HealthStatus {
     }
 }
 
-pub fn run_health_check<L: AuditLogger>(logger: &L, log_to_console: bool) -> (HealthStatus, String) {
+pub fn run_health_check<L: AuditLogger>(
+    logger: &L,
+    log_to_console: bool,
+) -> (HealthStatus, String) {
     let hostname = hostname::get()
         .unwrap_or_default()
         .to_string_lossy()
@@ -101,7 +104,8 @@ pub fn run_health_check<L: AuditLogger>(logger: &L, log_to_console: bool) -> (He
     } else {
         "system unhealthy"
     };
-    let message = crate::engine::log_action(logger, "health_check", Some(summary_msg), None, None, None);
+    let message =
+        crate::engine::log_action(logger, "health_check", Some(summary_msg), None, None, None);
     if log_to_console {
         println!("{}", message);
     }

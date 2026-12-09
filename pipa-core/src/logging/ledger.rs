@@ -286,7 +286,10 @@ pub fn try_seal_unsealed_logs(logs_dir: &Path, today: &str) -> Result<Vec<String
         if entries.iter().any(|e| e.filename == fname) {
             continue;
         }
-        if newest_sealed.as_deref().is_some_and(|newest| date <= newest) {
+        if newest_sealed
+            .as_deref()
+            .is_some_and(|newest| date <= newest)
+        {
             continue; // backdated: leave it for verification to flag
         }
         candidates.push((fname.to_string(), path));
