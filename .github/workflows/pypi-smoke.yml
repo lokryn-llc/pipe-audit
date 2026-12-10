@@ -50,7 +50,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-15, windows-latest]
-        python: ['3.11', '3.13']
+        # 3.11 is pipe-audit's floor; lokryn-merkle-tree needs 3.12+, so
+        # the merkle-tree e2e runs on 3.12 and 3.13 only.
+        python: ['3.11', '3.12', '3.13']
     runs-on: ${{ matrix.os }}
     env:
       VERSION: ${{ needs.resolve.outputs.version }}
@@ -67,12 +69,13 @@ jobs:
         run: |
           mt="lokryn-merkle-tree[sign]>=0.2.0"
           if [ -n "${{ inputs.merkle_tree_version }}" ]; then mt="lokryn-merkle-tree[sign]==${{ inputs.merkle_tree_version }}"; fi
+          if [ "${{ matrix.python }}" = "3.11" ]; then mt=""; fi
           python -m venv "$RUNNER_TEMP/venv"
           if [ -f "$RUNNER_TEMP/venv/Scripts/python.exe" ]; then PY="$RUNNER_TEMP/venv/Scripts/python.exe"; else PY="$RUNNER_TEMP/venv/bin/python"; fi
           echo "PY=$PY" >> "$GITHUB_ENV"
           for i in 1 2 3 4 5 6 7 8 9 10; do
             "$PY" -m pip install --no-cache-dir --only-binary pipe-audit \
-              "pipe-audit==$VERSION" "lokryn-pipe-audit>=0.2.0" "$mt" pytest polars jsonschema && break
+              "pipe-audit==$VERSION" "lokryn-pipe-audit>=0.2.0" $mt pytest polars jsonschema && break
             [ "$i" = 10 ] && exit 1
             sleep 30
           done
@@ -97,6 +100,7 @@ jobs:
           print("shim ok:", lokryn_pipe_audit.__version__)
           PY
       - name: E2E with merkle-tree (bindings seal, merkle_tree verifies)
+        if: matrix.python != '3.11'
         shell: bash
         run: '"$PY" e2e/merkle-tree/py_e2e.py -'
 
