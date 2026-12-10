@@ -34,7 +34,8 @@ def check(project: Path, anchor: Path, out: Path) -> int:
     return subprocess.run(cmd).returncode
 
 
-with tempfile.TemporaryDirectory() as tmp:
+# ignore_cleanup_errors: on Windows the native module can still hold a log open.
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     work = Path(tmp)
     project, anchor = work / "project", work / "anchor"
     project.mkdir()
@@ -64,6 +65,6 @@ with tempfile.TemporaryDirectory() as tmp:
     report = pipe_audit.verify_logs(anchor=str(anchor))
     assert not report.valid and report.mismatched == 1, report
     assert check(tampered, anchor, work / "x.json") != 0, "merkle_tree missed an edited sealed log"
-    os.chdir(work)
+    os.chdir(HERE)  # leave the temp dir so it can be removed (Windows)
 
 print("PASS: bindings sealed, merkle_tree verified, tampering caught")

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pipe-audit"
-version = "0.3.0"
+version = "0.3.1"
 description = "Validate data against TOML contracts, route it, and keep a verifiable audit log. Python bindings to the Pipe Audit Rust core."
 readme = "README.md"
 license = "MIT"

@@ -3,6 +3,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-10
+Release-pipeline fix; no library or CLI changes from 0.3.0.
+
+### Fixed
+- macOS release binaries build on `macos-15` (GitHub retired `macos-13`), so
+  the GitHub Release and Homebrew formula publish again. 0.3.0 shipped to PyPI
+  and crates.io only.
+- Released-package smoke test: Windows temp-dir cleanup, and the merkle-tree
+  e2e runs on Python 3.12+ (lokryn-merkle-tree's floor).
+
 ## [0.3.0] - 2026-12-09
 One version for the CLI, the library crate and the Python package.
 
